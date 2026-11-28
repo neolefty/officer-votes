@@ -9,6 +9,14 @@ disclosure. pnpm monorepo:
 
 SQLite in dev, Turso in prod.
 
+## Design principles
+
+- **Tellers are trusted.** Choosing trustworthy tellers happens outside the app. The app is a
+  streamlined, flexible tool that is one part of a larger election process; it does not take
+  the process over. So don't build teller-proofing safeguards.
+- **Voter anonymity stays strict.** Trusting tellers never means exposing how anyone voted
+  (see the anonymity invariant below).
+
 ## Commands
 
 - `pnpm dev` — client + server in parallel
@@ -27,17 +35,38 @@ SQLite in dev, Turso in prod.
   `publicProcedure`, `authedProcedure` (any participant), `tellerProcedure` (teller-only).
   Pick the right tier for every procedure.
 - Broadcast real-time updates with `sseManager.broadcast(electionId, event, data)` (`src/sse.ts`).
-- Migrations are hand-rolled in `packages/server/src/db/migrate.ts` (additive `ALTER` /
-  `CREATE TABLE IF NOT EXISTS`), not drizzle-kit. Schema changes must update it.
+- Migrations are hand-rolled in `packages/server/src/db/migrations.ts` (`runMigrations`:
+  additive `ALTER` / `CREATE TABLE IF NOT EXISTS`), not drizzle-kit. Schema changes must update
+  it. (`migrate.ts` is only the CLI wrapper that calls it.)
+
+## UI vocabulary
+
+User-facing text (client copy, server error messages, copy proposed in docs) follows the spirit
+of Bahá'í elections: people are elected to serve; nobody competes or "wins".
+
+| Use | Instead of |
+|---|---|
+| elected | winner, won, wins |
+| most votes (ahead without a majority) | top vote-getter, leader |
+| re-vote | runoff |
+| name(s); "Eligible Members" for the by-election list | candidate(s), roster |
+| vacancy | seat |
+| tied / tie | "vs.", cutoff |
+
+Never "race" or "contest". Keep teller, ballot, abstain, round, majority, tie. Code identifiers
+(`candidate`, `runoff`, `selectWinners`, `top_no_count`, `eligibleCandidateIds`, …) keep their
+internal names.
 
 ## Data model (`packages/server/src/db/schema.ts`)
 
 - **Election** — 6-char `code`, `name`, optional `bodySize`, `expiresAt`. `electionType` is
   `officer` or `by_election`; by-elections add `vacancyCount`.
 - **Participant** — belongs to an election; `role` is `teller` or `voter`; unique auth `token`.
-- **Candidate** — by-election roster (distinct from participants); soft-deleted via `removedAt`.
-- **Round** — one office/contest; `status` flows `voting → closed → revealed` (or `cancelled`).
-  Carries a `disclosureLevel`, and for runoffs an `eligibleCandidateIds` subset.
+- **Candidate** — a name on a by-election's list of eligible members (distinct from
+  participants); soft-deleted via `removedAt`.
+- **Round** — one vote, for an office or a vacancy; `status` flows `voting → closed → revealed`
+  (or `cancelled`). Carries a `disclosureLevel`, and for re-votes an `eligibleCandidateIds`
+  subset.
 - **Vote** — anonymous; `candidateId` null = abstain.
 - **VoteRecord** — tracks *who* voted (not how), for participation display.
 
@@ -46,13 +75,14 @@ SQLite in dev, Turso in prod.
 - **Anonymity invariant:** `votes.participantId` is written only while a round is `voting`, so a
   voter can change or retract their ballot. It is **nulled at `closeVoting`** and must never
   appear in any response or SSE payload. Preserve this whenever touching vote/round code.
-- **Officer vs by-election:** officer elections draw candidates from participants and require a
-  majority winner; by-elections use the Candidate roster and select top-N up to `vacancyCount`,
-  with runoff/tie handling.
+- **Officer vs by-election:** officer elections draw names from participants and need a
+  majority to elect; by-elections use the `candidates` list and elect those with the most votes,
+  up to `vacancyCount`, with a re-vote among those tied for the last vacancy.
 - **Majority** = more than half (> 50%) of the base, where base = `election.bodySize` if set,
   else total votes cast.
-- **Disclosure levels:** `top` (top vote-getters with counts), `top_no_count` (winner only,
-  requires majority — officer-only, rejected for by-elections), `all` (full tally), `none`.
+- **Disclosure levels:** `top` (those with the most votes, with counts), `top_no_count` (those
+  elected, without counts — officer rounds require a majority for it; by-elections allow it),
+  `all` (full tally), `none`.
 - **Voting flow:** teller starts a round → participants vote/abstain (and may change or retract
   while open) → teller closes → reviews results privately → picks a disclosure level → results
   revealed accordingly.
@@ -76,7 +106,8 @@ link rather than localhost.
   voter as **P0**.
 - Flag missing or wrong auth tiers on tRPC procedures (`authedProcedure` vs `tellerProcedure`)
   as **P1**.
-- Scrutinize vote-counting, majority, and winner-selection math in
+- Scrutinize vote-counting, majority, and `selectWinners` math in
   `packages/shared/src/voting.ts`; require test coverage for changes there (**P1**).
-- Flag disclosure-level handling that ignores the officer/by-election constraints above (**P1**).
-- Flag schema changes not reflected in `migrate.ts` (**P1**).
+- Flag disclosure-level handling that reveals more than the chosen level permits, or that allows
+  `top_no_count` on an officer round without a majority (**P1**).
+- Flag schema changes not reflected in `migrations.ts` (**P1**).

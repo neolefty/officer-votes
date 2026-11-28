@@ -6,6 +6,13 @@ all five phases) into something runnable. Cases are tagged by the phase that
 unlocks them: **[P1]** is implementable against the code on `main` today;
 **[P2]**–**[P5]** are blocked until those phases land.
 
+> **Status:** the infrastructure below is built — `runMigrations(db)` lives in
+> `packages/server/src/db/migrations.ts`, the harness in
+> `packages/server/src/test/harness.ts` — and the [P1]–[P3] suites exist
+> (`routers/round.*.test.ts`, `routers/election.disqualify.test.ts`,
+> `anonymity.test.ts`). [P4]–[P5] remain blocked on those phases. "Current
+> state" and "Required infrastructure" below are kept as originally written.
+
 ## Current state
 
 - Only `packages/shared/src/voting.test.ts` exists — pure-function unit tests
@@ -60,7 +67,7 @@ Put these in `packages/server/src/test/harness.ts`. Suggested test files:
    bumped.
 2. **change to abstain** — vote A, `changeVote`→`null`; A's count drops,
    abstain count rises; voter still counts as having voted.
-3. **change from abstain to a candidate** — the mirror of #2.
+3. **change from abstain to a name** — the mirror of #2.
 4. **withdraw drops the count** — vote A, `retractVote`; `votedCount` −1, no
    `votes` row for that participant, `voteRecords` row gone.
 5. **withdraw returns voter to not-voted** — after #4, the same participant can

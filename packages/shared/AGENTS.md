@@ -14,8 +14,8 @@ package as a public API — a change to a schema or counting function ripples to
 ## Review guidelines
 
 - **P0:** off-by-one or boundary errors in majority / threshold / top-N selection that could
-  declare a wrong winner. Majority is strictly greater than half (exact 50% is not a majority).
+  report the wrong person as elected. Majority is strictly greater than half (exact 50% is not a majority).
 - **P1:** any change to `voting.ts` that doesn't add/extend `voting.test.ts`. Require coverage of
   zero votes, all-abstain, exact-50% vs >50%, ties, and `bodySize`-based vs votes-cast base.
 - **P1:** schema field renames/removals that ignore server/client consumers or the hand-rolled
-  migrations in `packages/server/src/db/migrate.ts`.
+  migrations in `packages/server/src/db/migrations.ts`.

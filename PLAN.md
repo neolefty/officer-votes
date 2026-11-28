@@ -48,7 +48,7 @@ VoteRecord { roundId, participantId, votedAt }
 - `/` — Create election (name) → redirect to `/e/[code]`
 - `/e/[code]` — Join (enter name) or rejoin (token in localStorage)
 - `/e/[code]` (joined) — Lobby: see participants, wait for round
-- `/e/[code]` (voting) — Vote UI: select candidate or abstain
+- `/e/[code]` (voting) — Vote UI: select a name or abstain
 - `/e/[code]` (voted) — Waiting: "4/7 voted"
 - `/e/[code]` (revealed) — Results based on disclosureLevel
 - Election log: sidebar/modal
