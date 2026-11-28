@@ -105,7 +105,7 @@ export default function VotingRound({
         )}
         {isRunoff && (
           <p className="text-sm text-amber-700 bg-amber-50 rounded-lg px-3 py-2 mt-3 inline-block">
-            Runoff round — only listed candidates are eligible
+            Re-vote — choose among the names listed
           </p>
         )}
         {isChange && (
@@ -116,10 +116,10 @@ export default function VotingRound({
       </div>
 
       <fieldset className="space-y-2 mb-6">
-        <legend className="sr-only">Select a candidate</legend>
+        <legend className="sr-only">Select a name</legend>
         {options.length === 0 && (
           <p className="text-sm text-gray-500 italic p-3">
-            No eligible candidates. Ask a teller to add some to the roster.
+            No names listed yet. Ask a teller to add them.
           </p>
         )}
         {options.map((o) => (

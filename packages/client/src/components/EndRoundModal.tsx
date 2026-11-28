@@ -338,8 +338,8 @@ function ByElectionTellerView({
       </div>
       {results.selection.outcome === 'tie' && (
         <p className="text-sm text-amber-700 mt-3">
-          Tie at the cutoff — a runoff is required to fill the remaining{' '}
-          {results.selection.seatsContested} seat{results.selection.seatsContested === 1 ? '' : 's'}.
+          Tie — a re-vote is needed for the remaining{' '}
+          {results.selection.seatsContested} vacanc{results.selection.seatsContested === 1 ? 'y' : 'ies'}.
         </p>
       )}
       {results.selection.outcome === 'no_votes' && (
@@ -359,26 +359,26 @@ function getByElectionDisclosureCopy(
 } {
   if (selection.outcome === 'decisive') {
     return {
-      topLabel: 'Show winner(s) with count',
-      topNoCountLabel: 'Show winner(s) only',
-      topDescription: 'Reveal elected candidate(s) and their counts',
-      topNoCountDescription: 'Reveal elected candidate(s) without vote counts',
+      topLabel: 'Show elected with count',
+      topNoCountLabel: 'Show elected only',
+      topDescription: 'Reveal who was elected, with counts',
+      topNoCountDescription: 'Reveal who was elected, without counts',
     };
   }
   if (selection.outcome === 'tie' && selection.decisiveWinners.length === 0) {
     return {
-      topLabel: 'Show tied candidates with counts',
-      topNoCountLabel: 'Show tied candidates only',
+      topLabel: 'Show those tied with counts',
+      topNoCountLabel: 'Show those tied only',
       topDescription: 'Reveal who tied and their vote counts',
       topNoCountDescription: 'Reveal who tied (no vote counts)',
     };
   }
   if (selection.outcome === 'tie') {
     return {
-      topLabel: 'Show winners and tied candidates with counts',
-      topNoCountLabel: 'Show winners and tied candidates only',
-      topDescription: 'Reveal elected and tied candidates with counts',
-      topNoCountDescription: 'Reveal elected and tied candidates (no vote counts)',
+      topLabel: 'Show elected and tied with counts',
+      topNoCountLabel: 'Show elected and tied only',
+      topDescription: 'Reveal those elected and those tied, with counts',
+      topNoCountDescription: 'Reveal those elected and those tied (no vote counts)',
     };
   }
   return {
@@ -400,10 +400,10 @@ interface DisclosureCopy {
 function getDisclosureCopy(results: CloseVotingResult | null): DisclosureCopy {
   if (!results) {
     return {
-      topLabel: 'Show winner(s) with count',
-      topDescription: 'Reveal elected candidate(s) and their counts',
-      topNoCountLabel: 'Show winner(s) only',
-      topNoCountDescription: 'Reveal elected candidate(s) without vote counts',
+      topLabel: 'Show elected with count',
+      topDescription: 'Reveal who was elected, with counts',
+      topNoCountLabel: 'Show elected only',
+      topNoCountDescription: 'Reveal who was elected, without counts',
       topNoCountDisabled: false,
     };
   }
@@ -413,7 +413,7 @@ function getDisclosureCopy(results: CloseVotingResult | null): DisclosureCopy {
       topDescription: 'Reveal who received the most votes and how many',
       topNoCountLabel: 'Show top recipient(s) only',
       topNoCountDescription: results.hasMajority
-        ? 'Reveal winner without vote counts'
+        ? 'Reveal who was elected, without counts'
         : 'Requires majority (not available)',
       topNoCountDisabled: !results.hasMajority,
     };

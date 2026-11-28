@@ -58,7 +58,7 @@ export const candidateRouter = router({
       if (existing) {
         throw new TRPCError({
           code: 'CONFLICT',
-          message: `A candidate named "${existing.name}" already exists`,
+          message: `"${existing.name}" is already on the list`,
         });
       }
 
@@ -97,7 +97,7 @@ export const candidateRouter = router({
         ),
       });
       if (!candidate) {
-        throw new TRPCError({ code: 'NOT_FOUND', message: 'Candidate not found' });
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Name not found' });
       }
 
       const conflict = await db.query.candidates.findFirst({
@@ -111,7 +111,7 @@ export const candidateRouter = router({
       if (conflict) {
         throw new TRPCError({
           code: 'CONFLICT',
-          message: `A candidate named "${conflict.name}" already exists`,
+          message: `"${conflict.name}" is already on the list`,
         });
       }
 
@@ -134,7 +134,7 @@ export const candidateRouter = router({
         ),
       });
       if (!candidate) {
-        throw new TRPCError({ code: 'NOT_FOUND', message: 'Candidate not found' });
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Name not found' });
       }
 
       const referencingVote = await db.query.votes.findFirst({

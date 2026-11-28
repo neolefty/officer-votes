@@ -34,14 +34,14 @@ async function validateCandidate(
       ),
     });
     if (!candidate || candidate.removedAt !== null) {
-      throw new TRPCError({ code: 'BAD_REQUEST', message: 'This candidate is no longer eligible' });
+      throw new TRPCError({ code: 'BAD_REQUEST', message: 'This person is no longer eligible' });
     }
     if (round.eligibleCandidateIds) {
       const eligible = JSON.parse(round.eligibleCandidateIds) as string[];
       if (!eligible.includes(candidateId)) {
         throw new TRPCError({
           code: 'BAD_REQUEST',
-          message: 'This candidate is not eligible in the current round',
+          message: 'This person is not eligible in this round',
         });
       }
     }
@@ -53,7 +53,7 @@ async function validateCandidate(
       ),
     });
     if (!candidate || candidate.disqualifiedAt !== null) {
-      throw new TRPCError({ code: 'BAD_REQUEST', message: 'Invalid candidate' });
+      throw new TRPCError({ code: 'BAD_REQUEST', message: 'Invalid selection' });
     }
   }
 }
@@ -187,7 +187,7 @@ export const roundRouter = router({
         if (activeCandidates.length !== input.eligibleCandidateIds.length) {
           throw new TRPCError({
             code: 'BAD_REQUEST',
-            message: 'One or more eligible candidates are not in the active roster',
+            message: 'One or more names are not on the active list',
           });
         }
         eligibleCandidateIds = input.eligibleCandidateIds;

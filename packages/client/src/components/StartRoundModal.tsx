@@ -17,8 +17,7 @@ interface StartRoundModalProps {
 }
 
 function defaultRunoffName(names: string[]): string {
-  if (names.length === 2) return `Runoff: ${names[0]} vs. ${names[1]}`;
-  return `Runoff: ${names.join(', ')}`;
+  return `Re-vote: ${names.join(', ')}`;
 }
 
 export default function StartRoundModal({
@@ -72,7 +71,7 @@ export default function StartRoundModal({
   const officePlaceholder = isByElection
     ? 'e.g., Vote for vacancy'
     : 'e.g., Chair, Secretary, Treasurer';
-  const title = runoff ? 'Start Runoff Round' : 'Start Voting Round';
+  const title = runoff ? 'Start Re-vote' : 'Start Voting Round';
 
   return (
     <div
@@ -141,7 +140,7 @@ export default function StartRoundModal({
               disabled={startMutation.isPending || !office.trim()}
               className="flex-1 py-3 px-4 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition disabled:opacity-50"
             >
-              {startMutation.isPending ? 'Starting...' : runoff ? 'Start Runoff' : 'Start Round'}
+              {startMutation.isPending ? 'Starting...' : runoff ? 'Start Re-vote' : 'Start Round'}
             </button>
           </div>
         </form>

@@ -6,12 +6,17 @@ questions remain — see the bottom section.
 ## The rule
 
 Bahá'í elections recognize a special tie-break provision: when a vote is tied,
-if exactly one of the tied parties is a member of a minority, that person is
-declared the winner without a runoff. Applies to both election modes in this
+if exactly one of those tied is a member of a minority, that person is
+declared elected without a re-vote. Applies to both election modes in this
 app:
 
-- **Officer elections** — tie at the top vote count when no majority winner exists.
-- **By-elections** — tie at the cutoff seat (`selectWinners` `tie` outcome).
+- **Officer elections** — tie at the top vote count when no one has a majority.
+- **By-elections** — tie for the last vacancy (`selectWinners` `tie` outcome).
+
+**Vocabulary for any UI copy written from this doc:** "elected" (not
+"winner"), "re-vote" (not "runoff"), "name(s)" (not "candidate"), "vacancy"
+(not "seat"); avoid "tiebreak" and "cutoff" in user-facing text. Code
+identifiers keep their internal names.
 
 ## Where ties already surface in the code
 
@@ -46,13 +51,13 @@ In both `selectWinners` (by-election) and the officer branch of
 `getRoundResult`, after a tie is detected:
 
 - Filter the tied set to those flagged `isMinority`.
-- If **exactly one** is flagged → promote them to winner.
-- If **zero or 2+** are flagged → fall back to today's tie/runoff behavior.
+- If **exactly one** is flagged → that person is elected.
+- If **zero or 2+** are flagged → fall back to today's tie/re-vote behavior.
 
 Add a new outcome variant to the result shape, e.g.
-`'minority_resolved'`, carrying both the resolved winner *and* the
+`'minority_resolved'`, carrying both the person elected *and* the
 originally tied set. This preserves auditability — the result still shows
-the tie occurred and explains why a runoff wasn't needed.
+the tie occurred and explains why a re-vote wasn't needed.
 
 For by-elections this slots into `WinnerSelection` as a fourth variant.
 For officer mode, `RoundResult` would gain a parallel field (or its own
@@ -60,11 +65,11 @@ union shape, depending on how cleanly we want the two modes to mirror).
 
 ### 3. UI
 
-- **Setup flows** — way to mark minority status when adding candidates
+- **Setup flows** — way to mark minority status when adding names
   (by-election) or participants (officer). Sensitive attribute, so consider
   copy/help-text carefully.
 - **Teller end-of-round screen** — new branch explaining *why* the tie
-  resolved without a runoff. Likely a confirmation step before reveal so
+  resolved without a re-vote. Likely a confirmation step before reveal so
   the teller is in the loop (the rule applies in spirit, not silently).
 - **Voter-side disclosure** — reveal copy needs to surface minority
   resolution as the reason a single name appears from a tied set.
@@ -94,9 +99,9 @@ been validated against how Bahá'í communities actually handle it.
   community/contexts this app serves? (Definition affects whether a
   single boolean is sufficient or whether a category/string is more honest.)
 - Should the rule apply to *every* tie, or only certain kinds (e.g. final
-  seat, top-of-officer-ballot, but not earlier rounds)?
+  vacancy, top-of-officer-ballot, but not earlier rounds)?
 - If the tied set has 2+ minority members, current sketch falls back to a
-  runoff. Is that right, or is there a further refinement (e.g. runoff
+  re-vote. Is that right, or is there a further refinement (e.g. re-vote
   among only the tied minorities)?
 - Privacy: does the app ever need to *display* who is flagged as a
   minority, or is it strictly used internally to drive resolution and
