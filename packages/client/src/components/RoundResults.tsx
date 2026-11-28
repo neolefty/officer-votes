@@ -57,7 +57,7 @@ function OfficerResults({
             </>
           ) : topCandidates[0] ? (
             <>
-              <p className="text-lg mb-2">Top vote recipient:</p>
+              <p className="text-lg mb-2">{hasMajority ? 'Elected:' : 'Most votes:'}</p>
               <p className={`text-3xl font-bold ${textColor}`}>
                 {topCandidates[0].candidateName || 'Abstain'}
               </p>
@@ -69,7 +69,7 @@ function OfficerResults({
             <p className="text-gray-600">No votes cast</p>
           )}
           <p className="text-gray-500 mt-4 text-sm">
-            {hasMajority ? 'Majority achieved' : `No clear majority (${majorityThreshold} required)`}
+            {hasMajority ? 'Majority achieved' : `No majority yet (${majorityThreshold} needed)`}
           </p>
         </div>
       ) : (
@@ -94,7 +94,7 @@ function OfficerResults({
           })}
           <p className="text-sm text-gray-500 mt-4">
             {totalVotes} total votes cast ·{' '}
-            {hasMajority ? 'Majority achieved' : `No clear majority (${majorityThreshold} required)`}
+            {hasMajority ? 'Majority achieved' : `No majority yet (${majorityThreshold} needed)`}
           </p>
         </div>
       )}
@@ -131,7 +131,7 @@ function ByElectionResults({
       {round.description && <p className="text-gray-600 mb-2">{round.description}</p>}
       {isRunoff && (
         <p className="text-sm text-amber-700 bg-amber-50 rounded-lg px-3 py-2 mb-6 inline-block">
-          Runoff round
+          Re-vote
         </p>
       )}
 
@@ -180,7 +180,7 @@ function ByElectionResults({
           })}
           <p className="text-sm text-gray-500 mt-4">
             {totalVotes} total votes cast
-            {selection.outcome === 'tie' && ' · runoff required'}
+            {selection.outcome === 'tie' && ' · re-vote needed'}
           </p>
         </div>
       )}
@@ -235,8 +235,8 @@ function ByElectionTopBlock({
           </>
         )}
         <p className="text-lg mb-2">
-          Tied — runoff required for {selection.seatsContested} seat
-          {selection.seatsContested === 1 ? '' : 's'}:
+          Tied — re-vote needed for {selection.seatsContested} vacanc
+          {selection.seatsContested === 1 ? 'y' : 'ies'}:
         </p>
         <div className="space-y-1">
           {selection.tiedCandidates.map((t) => (

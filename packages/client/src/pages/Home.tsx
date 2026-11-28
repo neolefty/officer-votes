@@ -124,7 +124,7 @@ export default function Home() {
                 />
                 <span className="text-sm">
                   <span className="block font-medium">By-election (fill a vacancy)</span>
-                  <span className="block text-gray-500">Top vote-getter wins. Tellers manage the candidate roster.</span>
+                  <span className="block text-gray-500">Those with the most votes are elected. Tellers manage the list of names.</span>
                 </span>
               </label>
             </fieldset>
@@ -171,7 +171,7 @@ export default function Home() {
                   className="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 />
                 <p className="text-xs text-gray-500 mt-1">
-                  Used to calculate majority. Leave blank to use participants count.
+                  Used to calculate majority. Leave blank to use votes cast.
                 </p>
               </div>
             )}

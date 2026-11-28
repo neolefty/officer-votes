@@ -46,7 +46,7 @@ export default function ElectionLog({ roundLog, onClose }: ElectionLogProps) {
                   {entry.round.office}
                   {isRunoff && (
                     <span className="ml-2 text-xs text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded">
-                      Runoff
+                      Re-vote
                     </span>
                   )}
                 </h3>
@@ -166,7 +166,7 @@ function ByElectionTopLog({
       {tied.length > 0 && (
         <div>
           <p className="text-xs uppercase tracking-wide text-amber-700 mb-1">
-            Tied (runoff required)
+            Tied (re-vote needed)
           </p>
           {tied.map((t) => (
             <div

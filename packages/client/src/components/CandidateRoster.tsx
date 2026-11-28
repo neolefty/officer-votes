@@ -56,7 +56,7 @@ export default function CandidateRoster({
     e.preventDefault();
     const name = newName.trim();
     if (!name) return;
-    if (votingActive && !confirm(`Add "${name}" while voting is open? Voters will see the new candidate immediately.`)) return;
+    if (votingActive && !confirm(`Add "${name}" while voting is open? Voters will see the new name immediately.`)) return;
     addMutation.mutate({ name });
   };
 
@@ -69,16 +69,21 @@ export default function CandidateRoster({
   const handleRemove = (c: Candidate) => {
     const msg = votingActive
       ? `Remove "${c.name}" while voting is open? Voters will not be able to select them.`
-      : `Remove "${c.name}" from the roster?`;
+      : `Remove "${c.name}" from the list?`;
     if (!confirm(msg)) return;
     removeMutation.mutate({ id: c.id });
   };
 
   return (
     <div className="mt-6">
-      <h3 className="font-medium mb-3">
-        Candidate Roster ({activeCandidates.length})
+      <h3 className={`font-medium ${isTeller ? 'mb-1' : 'mb-3'}`}>
+        Eligible Members ({activeCandidates.length})
       </h3>
+      {isTeller && (
+        <p className="text-xs text-gray-500 mb-3">
+          Voters can only choose from this list — include every eligible member.
+        </p>
+      )}
 
       {votingActive && isTeller && (
         <div className="bg-amber-50 text-amber-800 rounded-lg p-3 mb-3 text-sm">
@@ -95,7 +100,7 @@ export default function CandidateRoster({
       <div className="space-y-2">
         {activeCandidates.length === 0 && (
           <p className="text-sm text-gray-500 italic">
-            {isTeller ? 'No candidates yet — add the first one below.' : 'No candidates yet.'}
+            {isTeller ? 'No names yet — add the first below.' : 'No names yet.'}
           </p>
         )}
         {activeCandidates.map((c) => (
@@ -171,7 +176,7 @@ export default function CandidateRoster({
             type="text"
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
-            placeholder="Add candidate name"
+            placeholder="Add a name"
             className="flex-1 px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
           />
           <button
@@ -187,7 +192,7 @@ export default function CandidateRoster({
       {isTeller && removedCandidates.length > 0 && (
         <details className="mt-4 text-sm">
           <summary className="cursor-pointer text-gray-500 hover:text-gray-700">
-            Removed candidates ({removedCandidates.length})
+            Removed names ({removedCandidates.length})
           </summary>
           <div className="mt-2 space-y-1">
             {removedCandidates.map((c) => (
