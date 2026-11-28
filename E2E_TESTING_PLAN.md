@@ -118,27 +118,30 @@ The client has **zero `data-testid` attributes**. Start with
   `Create`.
 - **Join:** button `Join Election`; inputs `#join-code` (placeholder `ABC123`,
   maxLength 6, uppercased), `#your-name-join`; submit `Join`.
-- **Vote (`VotingRound.tsx`):** heading `#vote-heading`; candidate buttons are
-  `<button>`s with the candidate name and `aria-pressed` true/false; `Abstain`
+- **Vote (`VotingRound.tsx`):** heading `#vote-heading`; each name is a
+  `<button>` labelled with the name and `aria-pressed` true/false; `Abstain`
   button (also `aria-pressed`); submit `Submit Vote` (or `Update Vote` when
   changing); `Cancel` in change mode.
 - **Teller controls:** `Start New Round`; during a round `Cancel Round` /
   `End Round`; in the end modal `End Voting`, then a disclosure step with four
   options (`top` / `top_no_count` / `all` / `none` — labels vary by election
-  type and majority, so match a regex like `/Show winner/`,
-  `/Show all results/`, `/Don.t disclose/`) and submit `Share Results`.
+  type and outcome (`Show elected …`, `Show top recipient(s) …`,
+  `Show those tied …`, each `with count(s)` or `only`), so match a regex like
+  `/^Show (elected|top recipient|those tied)/`, `/Show all results/`,
+  `/Don.t disclose/`) and submit `Share Results`. After a by-election tie the
+  start modal's title and submit read `Start Re-vote`.
 - **Code + results:** header shows `Code: <CODE>`; results render in
   `RoundResults` when `state.result` is present.
 
 **Selection hazards:** dynamic disclosure-button labels (regex / scope to the
 modal); duplicated `Back` buttons (scope by form); modals are portals (`z-50`)
-— wait for the modal before querying; candidate selection is
+— wait for the modal before querying; name selection is
 buttons-with-`aria-pressed`, not real radios; the Lobby invite link uses
 `navigator.clipboard` — don't depend on it (seed tokens directly). If any flow
 uses `window.confirm`, register a `page.on('dialog', d => d.accept())` handler.
 
 **Optional DX win:** add a few `data-testid`s to the most dynamic/ambiguous
-spots — candidate buttons, the voted-count display, the results region. Small
+spots — the name buttons, the voted-count display, the results region. Small
 change, much less brittle. Not a blocker for a first pass.
 
 ### Tier 2 scenarios (keep the set small)
@@ -271,7 +274,7 @@ Optionally wire a **non-blocking nightly** GH Actions job gated on the secret
    `test:e2e` script; production-single-server `webServer` with a temp
    `DATABASE_URL`.
 2. **CI** — add `.github/workflows/test.yml` (`unit` + `e2e` jobs).
-3. **(Optional) `data-testid`s** on dynamic UI (candidate buttons, vote count,
+3. **(Optional) `data-testid`s** on dynamic UI (name buttons, vote count,
    results) to de-flake Tier 2.
 4. **(Social auth, future)** configurable Google OAuth endpoint base URLs — the
    single design prereq for mocking the provider.

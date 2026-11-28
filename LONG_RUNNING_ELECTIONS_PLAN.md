@@ -10,6 +10,12 @@ Two features that together make the app safe for elections that live for
 2. **Google sign-in** — one identity = one participant per election, so a
    person can rejoin from another device without creating a duplicate.
 
+> **Status:** Phases 1–3 are shipped on `main` (Phase 2 via PR #2, Phase 3 via
+> PR #3); Phases 4–5 are still planned. The phase sections below are kept as
+> written, so read "add …" in Phases 1–3 as done. Migrations now live in
+> `packages/server/src/db/migrations.ts` (`runMigrations`); `migrate.ts`, where
+> named below, is only its CLI wrapper.
+
 ## Why they belong together
 
 There is **no central voter database** — anyone with the link + a name
@@ -20,7 +26,7 @@ by-election. The two features attack it from opposite ends:
   existing `participants` row instead of spawning a second one.
 - **Cancel / disqualify is the backstop.** For what auth can't catch
   (anonymous joiners, two different Google accounts, wrong-jurisdiction
-  sign-ups), the teller retracts. "Teller agility instead of a roster."
+  sign-ups), the teller retracts. "Teller agility instead of a voter list."
 - **Closing-time + end-election** give the teller control over a round
   that is now alive for weeks rather than minutes.
 
@@ -49,9 +55,9 @@ is additive, not required. Tellers may be either.
   "no hot-deploy safety" decision above.
 - `disqualify-voter` branch — an earlier, somewhat-aligned attempt
   (between-rounds-only `participants.disqualifiedAt`, disqualify/reinstate).
-  **Treat it as disposable history.** None of that DQ code is on `main`, and
-  Phase 2 below does **not** build on it — it builds the mid-round version
-  fresh on `main`. The verification matrix in Testing focus below stands on
+  **Treat it as disposable history.** None of that branch's DQ code is on
+  `main`, and Phase 2 below does **not** build on it — it builds the mid-round
+  version fresh on `main` (since shipped, PR #2). The verification matrix in Testing focus below stands on
   its own; don't go fishing the branch for it.
 
 ---
