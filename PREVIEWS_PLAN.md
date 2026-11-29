@@ -34,9 +34,9 @@ Projects: **officer-votes**, **pomodorogue**, **generals-royale**.
 | Configs: `config.{officer-votes,pomodorogue,generals-royale}.json` | **Done**, same branch |
 | pomodorogue: `Dockerfile` + `.dockerignore` (pnpm build → `caddy file-server` on :8080) | **Done**, built and smoke-tested locally; branch `preview/dockerfile`, local only |
 | generals-royale: `Dockerfile` + `.dockerignore`; client connects to its own origin outside dev; server serves `STATIC_DIR` if set | **Done**, built and smoke-tested locally (page + socket.io handshake); branch `preview/dockerfile` off `origin/main`, local only |
-| Push branches / merge | **Pending**, Bill's call |
-| Host install: `sudo bash setup-root.sh <project>` on calcite for each project | **Pending**, needs Bill (no passwordless sudo) |
-| End-to-end check: open a PR per project and load its preview link | **Pending** |
+| Push branches / merge | officer-votes: PR #7. Dockerfile branches in the other two: local only, pending |
+| Host install: `sudo bash setup-root.sh <project>` on calcite | **officer-votes done** (2026-11-28); pomodorogue and generals-royale wait for their Dockerfile PRs to merge, since pomodorogue's open PRs #3/#4 have no Dockerfile and would just report build failures |
+| End-to-end check | **officer-votes done**: PRs #7 and #8 deployed within seconds, valid HTTPS certs, 401 without key, 200 with keyed link, sticky comment posted. Other two pending |
 
 ## Remaining steps
 
@@ -44,8 +44,8 @@ Projects: **officer-votes**, **pomodorogue**, **generals-royale**.
    branches in pomodorogue and generals-royale. The two Dockerfile branches
    don't depend on the host being set up.
 2. On calcite: update the checkout or staged copy of `scripts/preview/`
-   (`~/pr-preview-setup/` holds an **old** copy that still targets wlbahai.org,
-   so refresh it), then run, once per project:
+   (refreshed 2026-11-28 from this branch; the old wlbahai copy is kept in
+   `~/pr-preview-setup.old-wlbahai`), then run, once per project:
    ```sh
    sudo bash setup-root.sh officer-votes
    sudo bash setup-root.sh pomodorogue
