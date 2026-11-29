@@ -71,9 +71,10 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
     if (settingAsideGone) setSettingAsideId(null);
   }, [settingAsideGone]);
 
-  // Same pattern for Make Teller: only while they are still a voter who can be promoted.
+  // Same pattern for Make Teller: only while I am a teller and they are still a
+  // voter who can be promoted.
   const promoting = state.participants.find(
-    (p) => p.id === promotingId && p.role !== 'teller' && p.disqualifiedAt === null
+    (p) => isTeller && p.id === promotingId && p.role !== 'teller' && p.disqualifiedAt === null
   );
   const promotingGone = promotingId !== null && promoting === undefined;
   useEffect(() => {
@@ -82,6 +83,12 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
 
   const tellerCount = state.participants.filter((p) => p.role === 'teller').length;
   const canStepDown = isTeller && tellerCount > 1;
+
+  // Forget the step-down request once I can't step down, so the dialog doesn't
+  // reopen on its own when another teller is added later.
+  useEffect(() => {
+    if (!canStepDown) setConfirmingStepDown(false);
+  }, [canStepDown]);
 
   const copyLink = async () => {
     await navigator.clipboard.writeText(shareUrl);
@@ -361,7 +368,7 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
         </ConfirmDialog>
       )}
 
-      {/* Gated on canStepDown so the dialog closes if I become the only teller while it is open. */}
+      {/* Gated on canStepDown so the dialog closes at once if I become the only teller. */}
       {confirmingStepDown && canStepDown && (
         <ConfirmDialog
           title="Step down as teller?"
