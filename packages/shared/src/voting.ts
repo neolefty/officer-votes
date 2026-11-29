@@ -13,6 +13,25 @@ export function countVotes(votes: { candidateId: string | null }[]): Map<string 
 }
 
 /**
+ * Order tallies by count (most first), breaking ties by name (abstain last),
+ * then by id. Never fall back to input order: votes come back in insertion
+ * order, so the order of tied names would reveal the order ballots were cast,
+ * which participation updates make observable.
+ */
+export function compareTallies(a: VoteTally, b: VoteTally): number {
+  if (a.count !== b.count) return b.count - a.count;
+  if (a.candidateName !== b.candidateName) {
+    if (a.candidateName === null) return 1;
+    if (b.candidateName === null) return -1;
+    return a.candidateName < b.candidateName ? -1 : 1;
+  }
+  if (a.candidateId === b.candidateId) return 0;
+  if (a.candidateId === null) return 1;
+  if (b.candidateId === null) return -1;
+  return a.candidateId < b.candidateId ? -1 : 1;
+}
+
+/**
  * Build sorted vote tallies from vote counts. Caller supplies a name lookup
  * so this is mode-agnostic (officer participants vs by-election candidates).
  */
@@ -26,7 +45,7 @@ export function buildTallies(
       candidateName: candidateId ? (nameById.get(candidateId) ?? 'Unknown') : null,
       count,
     }))
-    .sort((a, b) => b.count - a.count);
+    .sort(compareTallies);
 }
 
 /**
@@ -106,7 +125,7 @@ export function selectWinners(tallies: VoteTally[], vacancyCount: number): Winne
   const ranked = tallies
     .filter((t) => t.candidateId !== null && t.count > 0)
     .slice()
-    .sort((a, b) => b.count - a.count);
+    .sort(compareTallies);
 
   if (ranked.length === 0) {
     return { outcome: 'no_votes' };

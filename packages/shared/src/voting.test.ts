@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   countVotes,
   buildTallies,
+  compareTallies,
   hasMajority,
   getMajorityThreshold,
   getTopCandidates,
@@ -66,6 +67,43 @@ describe('buildTallies', () => {
     const counts = new Map<string | null, number>([[null, 2]]);
     const tallies = buildTallies(counts, names);
     expect(tallies[0]).toEqual({ candidateId: null, candidateName: null, count: 2 });
+  });
+
+  it('orders equal counts by name, abstain last, regardless of insertion order', () => {
+    const forward = new Map<string | null, number>([
+      [null, 1],
+      ['b', 1],
+      ['a', 1],
+    ]);
+    const backward = new Map<string | null, number>([
+      ['a', 1],
+      ['b', 1],
+      [null, 1],
+    ]);
+    expect(buildTallies(forward, names).map((t) => t.candidateId)).toEqual(['a', 'b', null]);
+    expect(buildTallies(backward, names).map((t) => t.candidateId)).toEqual(['a', 'b', null]);
+  });
+
+  it('breaks a tie between identical names by id, not insertion order', () => {
+    const twins = new Map([
+      ['x2', 'Sam'],
+      ['x1', 'Sam'],
+    ]);
+    const counts = new Map<string | null, number>([
+      ['x2', 1],
+      ['x1', 1],
+    ]);
+    expect(buildTallies(counts, twins).map((t) => t.candidateId)).toEqual(['x1', 'x2']);
+  });
+});
+
+describe('compareTallies', () => {
+  it('ranks by count before name', () => {
+    const tallies = [
+      { candidateId: 'a', candidateName: 'Alice', count: 1 },
+      { candidateId: 'z', candidateName: 'Zed', count: 2 },
+    ];
+    expect(tallies.sort(compareTallies).map((t) => t.candidateId)).toEqual(['z', 'a']);
   });
 });
 
