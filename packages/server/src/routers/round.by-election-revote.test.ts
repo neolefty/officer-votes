@@ -1,12 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { seed, findKeyPaths, expectTRPCError } from '../test/harness.js';
+import { eq } from 'drizzle-orm';
+import { seed, findKeyPaths, expectTRPCError, db, schema } from '../test/harness.js';
 import type { Seeded } from '../test/harness.js';
 import type { CloseVotingResult, RoundResult, WinnerSelection } from '@officer-election/shared';
 
 // End-to-end through the tRPC routers: a re-vote among names tied for the
 // last vacancy must fill only the vacancies still open, not the election's
-// full vacancyCount, in the teller's review (closeVoting), the revealed
-// result, and the round log.
+// full vacancyCount, in the teller's review (closeVoting and every teller's
+// pendingResult), the revealed result, and the round log.
 
 type ByElectionClose = Extract<CloseVotingResult, { electionType: 'by_election' }>;
 type ByElectionResult = Extract<RoundResult, { electionType: 'by_election' }>;
@@ -107,6 +108,40 @@ describe('by-election re-vote for the last vacancy', () => {
     expect(result.vacancyCount).toBe(1);
     expect(result.round.vacancyCount).toBe(1);
     expect(elected(result.selection)).toEqual(['C']);
+  });
+
+  it('every teller’s review of the re-vote elects only C; voters get no review', async () => {
+    const s = await setup(3);
+    // Promote the last voter (who casts no ballot below) to a second teller.
+    await db
+      .update(schema.participants)
+      .set({ role: 'teller' })
+      .where(eq(schema.participants.id, s.voters[6].id));
+    const secondTeller = { ...s.voters[6], role: 'teller' as const };
+
+    const first = await runRound(s, ['A', 'A', 'A', 'B', 'B', 'C', 'D']);
+    await reveal(s, first.roundId);
+    // election.get finds the pending round by createdAt, stored to the second;
+    // backdate round 1 so the re-vote is unambiguously the most recent.
+    await db
+      .update(schema.rounds)
+      .set({ createdAt: new Date(Date.now() - 60_000) })
+      .where(eq(schema.rounds.id, first.roundId));
+    const revote = await runRound(s, ['C', 'C', 'C', 'D', 'D'], { eligible: ['C', 'D'], vacancyCount: 1 });
+    expect(elected(revote.review.selection)).toEqual(['C']);
+
+    const tellerState = await s.callerFor(secondTeller).election.get();
+    expect(tellerState.pendingRound?.id).toBe(revote.roundId);
+    const pending = tellerState.pendingResult;
+    if (!pending || pending.electionType !== 'by_election') throw new Error('expected pendingResult');
+    expect(pending.vacancyCount).toBe(1);
+    expect(pending.selection.outcome).toBe('decisive');
+    expect(elected(pending.selection)).toEqual(['C']);
+    expect(pending).toEqual(revote.review);
+
+    const voterState = await s.callerFor(s.voters[5]).election.get();
+    expect(voterState.pendingRound?.id).toBe(revote.roundId);
+    expect(voterState.pendingResult).toBeUndefined();
   });
 
   it('a re-vote that ties again leads to another re-vote for the same vacancy', async () => {
