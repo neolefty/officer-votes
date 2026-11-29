@@ -559,7 +559,14 @@ export const roundRouter = router({
 
         const voteCounts = countVotes(votes);
         const majorityBase = ctx.election.bodySize || votes.length;
-        const topCount = Math.max(...voteCounts.values(), 0);
+        // Exclude abstentions (null key), matching closeVoting/getRoundResult:
+        // an abstain "majority" elects nobody.
+        const topCount = Math.max(
+          0,
+          ...Array.from(voteCounts)
+            .filter(([candidateId]) => candidateId !== null)
+            .map(([, count]) => count)
+        );
 
         if (!hasMajority(topCount, majorityBase)) {
           const baseDesc = ctx.election.bodySize
@@ -567,7 +574,7 @@ export const roundRouter = router({
             : `${votes.length} votes cast`;
           throw new TRPCError({
             code: 'BAD_REQUEST',
-            message: `Cannot use "top without count" without a majority (>${Math.floor(majorityBase / 2)} of ${baseDesc}). Please choose another disclosure option.`,
+            message: `"Show who was elected only" needs a majority (more than ${Math.floor(majorityBase / 2)} of ${baseDesc}). Please choose another disclosure option.`,
           });
         }
       }
