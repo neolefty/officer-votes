@@ -63,7 +63,7 @@ several phases there are planned, not yet shipped).
 ## PR previews
 
 Every open non-fork PR gets a live test instance at
-`https://pr-<number>.preview.wlbahai.org` (keyed link in a sticky PR comment),
+`https://officer-votes-pr-<number>.preview.beechersoftware.com` (keyed link in a sticky PR comment),
 deployed by a reconciler on the home server within ~3 minutes of a push and torn
 down on close. See `scripts/preview/README.md` for architecture and operations.
 Previews are keyed on PR number, so branch names need no DNS-related conventions.

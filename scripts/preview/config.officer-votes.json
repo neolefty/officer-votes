@@ -2,7 +2,7 @@
   "//": "Template for /etc/pr-preview/officer-votes.json. setup-root.sh copies it there, replacing __PREVIEW_KEY__ with a generated secret. Nothing else here is secret.",
   "project": "officer-votes",
   "repo": "neolefty/officer-votes",
-  "domain": "preview.wlbahai.org",
+  "host_template": "{project}-pr-{pr}.preview.beechersoftware.com",
   "port_base": 4000,
   "internal_port": 8080,
   "preview_key": "__PREVIEW_KEY__",
