@@ -172,6 +172,73 @@ describe.each([
   });
 });
 
+// Order of names must not carry information the level hides. Two rounds that
+// differ only in cast order (or, under top_no_count, only in counts) must
+// produce identically ordered payloads.
+describe('disclosure ordering', () => {
+  async function revealed(
+    level: DisclosureLevel,
+    setup: (s: Seeded) => Promise<void>,
+    seedOpts: Parameters<typeof seed>[0]
+  ) {
+    const s = await seed(seedOpts);
+    await setup(s);
+    await reveal({ s, topIds: [], hiddenIds: [], fullTally: new Map() }, level);
+    return (await s.callerFor(s.voters[0]).election.get()).result!;
+  }
+  const names = (ts: { candidateName: string | null }[]) => ts.map((t) => t.candidateName);
+
+  it('tied names are not listed in the order their first ballots were cast', async () => {
+    // Officer, `all`: three names with one vote each. Insertion order would
+    // map each name to a voter whose cast time is visible via vote_status.
+    const forward = await revealed(
+      'all',
+      async (s) => cast(s, [s.voters[2].id, s.voters[1].id, s.voters[0].id]),
+      { voters: 3 }
+    );
+    const backward = await revealed(
+      'all',
+      async (s) => cast(s, [s.voters[0].id, s.voters[1].id, s.voters[2].id]),
+      { voters: 3 }
+    );
+    expect(names(forward.tallies)).toEqual(names(backward.tallies));
+  });
+
+  it('top_no_count (by-election) does not rank the elected by votes', async () => {
+    const opts = {
+      voters: 5,
+      electionType: 'by_election' as const,
+      vacancyCount: 2,
+      candidates: [{ name: 'X' }, { name: 'Y' }],
+    };
+    const xAhead = await revealed(
+      'top_no_count',
+      async (s) => {
+        const [x, y] = s.candidates.map((c) => c.id);
+        await cast(s, [x, x, x, y, y]);
+      },
+      opts
+    );
+    const yAhead = await revealed(
+      'top_no_count',
+      async (s) => {
+        const [x, y] = s.candidates.map((c) => c.id);
+        await cast(s, [y, y, y, x, x]);
+      },
+      opts
+    );
+    expect(names(xAhead.tallies)).toEqual(names(yAhead.tallies));
+    if (xAhead.electionType !== 'by_election' || yAhead.electionType !== 'by_election') {
+      throw new Error('expected by-election results');
+    }
+    expect(xAhead.selection?.outcome).toBe('decisive');
+    expect(yAhead.selection?.outcome).toBe('decisive');
+    const winners = (r: typeof xAhead) =>
+      r.selection?.outcome === 'decisive' ? names(r.selection.winners) : [];
+    expect(winners(xAhead)).toEqual(winners(yAhead));
+  });
+});
+
 describe('round.end top_no_count majority check (officer)', () => {
   it('rejects top_no_count when only abstentions have a majority', async () => {
     const s = await seed({ voters: 4 });

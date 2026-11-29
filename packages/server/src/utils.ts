@@ -2,6 +2,7 @@ import { eq, desc } from 'drizzle-orm';
 import { db, schema } from './db/index.js';
 import {
   buildTallies,
+  compareTallies,
   countVotes,
   getMajorityThreshold,
   getTopCandidates,
@@ -241,8 +242,10 @@ async function getRoundResult(
   };
 }
 
+// Zero the counts and re-sort: with every count 0, compareTallies orders by
+// name, so the list no longer reveals how the names ranked by votes.
 function zeroCounts(tallies: VoteTally[]): VoteTally[] {
-  return tallies.map((t) => ({ ...t, count: 0 }));
+  return tallies.map((t) => ({ ...t, count: 0 })).sort(compareTallies);
 }
 
 function redactCounts(selection: WinnerSelection): WinnerSelection {
