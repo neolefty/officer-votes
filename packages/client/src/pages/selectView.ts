@@ -1,4 +1,10 @@
-import type { ElectionState, Participant, Round, RoundResult } from '@officer-election/shared';
+import type {
+  CloseVotingResult,
+  ElectionState,
+  Participant,
+  Round,
+  RoundResult,
+} from '@officer-election/shared';
 
 /** The header toggles and change-vote flag held in Election's component state. */
 export interface ViewToggles {
@@ -15,7 +21,9 @@ export type MainView =
   | { kind: 'set_aside'; name: string }
   | { kind: 'ballot'; round: Round; mode: 'vote' | 'change' }
   | { kind: 'waiting'; round: Round }
-  // Voting has closed but the teller has not yet shared the results.
+  // Voting has closed: a teller reviews the full tally and chooses what to share.
+  | { kind: 'teller_review'; round: Round; results: CloseVotingResult }
+  // Voting has closed but the tellers have not yet shared the results.
   | { kind: 'preparing_results'; round: Round }
   | { kind: 'result'; result: RoundResult }
   | { kind: 'lobby' };
@@ -60,7 +68,14 @@ function selectMainView(
     if (!state.hasVoted) return { kind: 'ballot', round, mode: 'vote' };
     return changing ? { kind: 'ballot', round, mode: 'change' } : { kind: 'waiting', round };
   }
-  if (state.pendingRound) return { kind: 'preparing_results', round: state.pendingRound };
+  if (state.pendingRound) {
+    // The server sends `pendingResult` to tellers only; check both so a voter
+    // never lands on the review even if it somehow arrived.
+    if (state.isTeller && state.pendingResult) {
+      return { kind: 'teller_review', round: state.pendingRound, results: state.pendingResult };
+    }
+    return { kind: 'preparing_results', round: state.pendingRound };
+  }
   if (state.result) return { kind: 'result', result: state.result };
   return { kind: 'lobby' };
 }
