@@ -1,5 +1,6 @@
 import { useEffect, useRef, useCallback } from 'react';
 import { getToken } from '../trpc';
+import { createSSEParser } from './sseParser';
 
 type SSEHandler = (event: string, data: unknown) => void;
 
@@ -36,37 +37,21 @@ export function useSSE(code: string | undefined, onEvent: SSEHandler) {
 
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
-        let buffer = '';
+        const parser = createSSEParser();
 
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
 
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n');
-          buffer = lines.pop() || '';
-
-          let currentEvent = 'message';
-          let currentData = '';
-
-          for (const line of lines) {
-            // SSE comments (starting with :) are used for heartbeats
-            if (line.startsWith(':')) {
-              lastHeartbeatRef.current = Date.now();
-            } else if (line.startsWith('event: ')) {
-              currentEvent = line.slice(7);
-            } else if (line.startsWith('data: ')) {
-              currentData = line.slice(6);
-            } else if (line === '' && currentData) {
-              // Real events also count as heartbeat
-              lastHeartbeatRef.current = Date.now();
-              try {
-                onEvent(currentEvent, JSON.parse(currentData));
-              } catch (e) {
-                console.error('SSE parse error:', e);
-              }
-              currentEvent = 'message';
-              currentData = '';
+          const { events, sawActivity } = parser.push(decoder.decode(value, { stream: true }));
+          if (sawActivity) {
+            lastHeartbeatRef.current = Date.now();
+          }
+          for (const { event, data } of events) {
+            try {
+              onEvent(event, data);
+            } catch (e) {
+              console.error('SSE handler error:', e);
             }
           }
         }

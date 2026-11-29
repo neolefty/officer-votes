@@ -70,6 +70,17 @@ function requireNotLocked(round: { closesAt: number | null }): void {
   }
 }
 
+// A ballot without a name is an abstention, which the election must have
+// opted into. A voter who prefers not to choose simply doesn't cast a ballot.
+function requireAbstainAllowed(election: { allowAbstain: boolean }): void {
+  if (!election.allowAbstain) {
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: 'Abstaining is not offered in this election — please choose a name',
+    });
+  }
+}
+
 // Disqualified voters may not cast, change, or retract a ballot. Re-reads the
 // participant row rather than trusting ctx (which was loaded at request start)
 // so a just-landed disqualification is seen — this is the loser-of-the-race
@@ -261,6 +272,8 @@ export const roundRouter = router({
       // Validate candidate if not abstaining. Pool depends on round.electionType.
       if (input.candidateId) {
         await validateCandidate(round, input.candidateId, ctx.election.id);
+      } else {
+        requireAbstainAllowed(ctx.election);
       }
 
       const now = new Date();
@@ -345,6 +358,8 @@ export const roundRouter = router({
 
       if (input.candidateId) {
         await validateCandidate(round, input.candidateId, ctx.election.id);
+      } else {
+        requireAbstainAllowed(ctx.election);
       }
 
       // Re-point this voter's ballot via the ephemeral linkage.
@@ -522,7 +537,14 @@ export const roundRouter = router({
 
         const voteCounts = countVotes(votes);
         const majorityBase = ctx.election.bodySize || votes.length;
-        const topCount = Math.max(...voteCounts.values(), 0);
+        // Exclude abstentions (null key), matching closeVoting/getRoundResult:
+        // an abstain "majority" elects nobody.
+        const topCount = Math.max(
+          0,
+          ...Array.from(voteCounts)
+            .filter(([candidateId]) => candidateId !== null)
+            .map(([, count]) => count)
+        );
 
         if (!hasMajority(topCount, majorityBase)) {
           const baseDesc = ctx.election.bodySize
@@ -530,7 +552,7 @@ export const roundRouter = router({
             : `${votes.length} votes cast`;
           throw new TRPCError({
             code: 'BAD_REQUEST',
-            message: `Cannot use "top without count" without a majority (>${Math.floor(majorityBase / 2)} of ${baseDesc}). Please choose another disclosure option.`,
+            message: `"Show who was elected only" needs a majority (more than ${Math.floor(majorityBase / 2)} of ${baseDesc}). Please choose another disclosure option.`,
           });
         }
       }

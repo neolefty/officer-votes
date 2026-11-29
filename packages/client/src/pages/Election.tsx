@@ -12,6 +12,7 @@ import TellerReview from '../components/TellerReview';
 import ElectionLog from '../components/ElectionLog';
 import ClosingTimeBanner from '../components/ClosingTimeBanner';
 import { useClosingTime } from '../hooks/useClosingTime';
+import { selectView } from './selectView';
 
 export default function Election() {
   const { code } = useParams<{ code: string }>();
@@ -104,9 +105,8 @@ export default function Election() {
     return null;
   }
 
-  const me = state.participants.find((p) => p.id === state.currentParticipantId);
-  const amDisqualified = me?.disqualifiedAt != null;
-
+  const view = selectView(state, { showLog, showLobby, changing });
+  const { me, main } = view;
 
   return (
     <div className="min-h-screen pb-20">
@@ -159,7 +159,7 @@ export default function Election() {
       </header>
 
       <main className="max-w-2xl mx-auto px-4 py-6">
-        {state.currentRound && !showLog && !showLobby && !amDisqualified && (
+        {view.showClosingTimeBanner && state.currentRound && (
           <ClosingTimeBanner
             round={state.currentRound}
             closing={closing}
@@ -167,60 +167,52 @@ export default function Election() {
             onAction={() => refetch()}
           />
         )}
-        {showLog ? (
+        {main.kind === 'log' ? (
           <ElectionLog roundLog={state.roundLog} onClose={() => setShowLog(false)} />
-        ) : showLobby ? (
+        ) : main.kind === 'participants' || main.kind === 'lobby' ? (
           <Lobby state={state} isTeller={state.isTeller} onAction={() => refetch()} />
-        ) : amDisqualified ? (
-          <DisqualifiedNotice name={me?.name ?? ''} />
-        ) : state.currentRound ? (
-          state.hasVoted ? (
-            changing ? (
-              <VotingRound
-                state={state}
-                round={state.currentRound}
-                mode="change"
-                onVoted={() => {
-                  setChanging(false);
-                  refetch();
-                }}
-                onCancel={() => setChanging(false)}
-              />
-            ) : (
-              <WaitingForResults
-                state={state}
-                round={state.currentRound}
-                isTeller={state.isTeller}
-                locked={closing.isLocked}
-                onChange={() => setChanging(true)}
-                onWithdrawn={() => refetch()}
-              />
-            )
-          ) : (
+        ) : main.kind === 'set_aside' ? (
+          <DisqualifiedNotice name={main.name} />
+        ) : main.kind === 'ballot' ? (
+          main.mode === 'change' ? (
             <VotingRound
               state={state}
-              round={state.currentRound}
-              onVoted={() => refetch()}
+              round={main.round}
+              mode="change"
+              onVoted={() => {
+                setChanging(false);
+                refetch();
+              }}
+              onCancel={() => setChanging(false)}
             />
+          ) : (
+            <VotingRound state={state} round={main.round} onVoted={() => refetch()} />
           )
-        ) : state.pendingRound && state.pendingResult ? (
+        ) : main.kind === 'waiting' ? (
+          <WaitingForResults
+            state={state}
+            round={main.round}
+            isTeller={state.isTeller}
+            locked={closing.isLocked}
+            onChange={() => setChanging(true)}
+            onWithdrawn={() => refetch()}
+          />
+        ) : main.kind === 'teller_review' ? (
           <TellerReview
-            key={state.pendingRound.id}
-            round={state.pendingRound}
-            results={state.pendingResult}
+            key={main.round.id}
+            round={main.round}
+            results={main.results}
             onAction={() => refetch()}
             onTieRunoff={setRunoffRequest}
           />
-        ) : state.pendingRound ? (
-          <WaitingForDisclosure round={state.pendingRound} />
-        ) : state.result ? (
-          <RoundResults result={state.result} />
+        ) : main.kind === 'preparing_results' ? (
+          <WaitingForDisclosure round={main.round} />
         ) : (
-          <Lobby state={state} isTeller={state.isTeller} onAction={() => refetch()} />
+          <RoundResults result={main.result} />
         )}
       </main>
 
-      {state.isTeller && !showLog && (
+      {view.showTellerControls && (
         <TellerControls
           state={state}
           onAction={() => refetch()}
