@@ -301,7 +301,7 @@ export default function Home() {
               href="https://www.bahai.org/r/432385106"
               target="_blank"
               rel="noopener noreferrer"
-              className="hover:text-gray-700 hover:underline"
+              className="text-blue-600 hover:text-blue-800 hover:underline"
             >
               Shoghi Effendi, 1933
             </a>
