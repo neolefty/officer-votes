@@ -98,8 +98,8 @@ export default function Election() {
   return (
     <div className="min-h-screen pb-20">
       <header className="bg-white shadow-sm sticky top-0 z-10">
-        <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between">
-          <div className="min-w-0 mr-3">
+        <div className="max-w-2xl mx-auto px-4 py-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+          <div className="min-w-0 text-center sm:text-left">
             <h1 className="font-semibold text-lg truncate">{state.election.name}</h1>
             {me && (
               <p className="text-sm text-gray-500 truncate">
@@ -107,13 +107,13 @@ export default function Election() {
               </p>
             )}
           </div>
-          <div className="flex gap-2 shrink-0">
+          <div className="flex gap-2 sm:shrink-0">
             <button
               onClick={() => {
                 setShowLobby(false);
                 setShowLog(false);
               }}
-              className={`px-4 py-3 sm:px-3 sm:py-1.5 text-sm rounded-lg transition ${
+              className={`flex-1 sm:flex-none px-3 py-2.5 sm:py-1.5 text-sm rounded-lg transition ${
                 !showLobby && !showLog ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 hover:bg-gray-200'
               }`}
             >
@@ -124,7 +124,7 @@ export default function Election() {
                 setShowLobby(!showLobby);
                 setShowLog(false);
               }}
-              className={`px-4 py-3 sm:px-3 sm:py-1.5 text-sm rounded-lg transition ${
+              className={`flex-1 sm:flex-none px-3 py-2.5 sm:py-1.5 text-sm rounded-lg transition ${
                 showLobby ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 hover:bg-gray-200'
               }`}
             >
@@ -135,7 +135,7 @@ export default function Election() {
                 setShowLog(!showLog);
                 setShowLobby(false);
               }}
-              className={`px-4 py-3 sm:px-3 sm:py-1.5 text-sm rounded-lg transition ${
+              className={`flex-1 sm:flex-none px-3 py-2.5 sm:py-1.5 text-sm rounded-lg transition ${
                 showLog ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 hover:bg-gray-200'
               }`}
             >
