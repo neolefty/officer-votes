@@ -290,6 +290,23 @@ export default function Home() {
         <h2 className="text-sm font-medium text-gray-500 mb-2">
           On the Spirit of Bah&aacute;&apos;&iacute; Elections
         </h2>
+        <figure className="border-l-2 border-gray-300 pl-4 my-4">
+          <blockquote className="font-serif text-gray-700 leading-relaxed">
+            They should disregard personalities and concentrate their attention on the qualities
+            and requirements of office, without prejudice, passion or partiality.
+          </blockquote>
+          <figcaption className="text-xs text-gray-500 mt-2">
+            &mdash;{' '}
+            <a
+              href="https://www.bahai.org/r/432385106"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-gray-700 hover:underline"
+            >
+              Shoghi Effendi, 1933
+            </a>
+          </figcaption>
+        </figure>
         <p className="text-sm text-gray-600 mb-4">
           This is a tool for the tellers. The prayer, reflection, and consultation that surround an
           election happen outside it.
