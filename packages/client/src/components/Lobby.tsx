@@ -27,6 +27,11 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
     onError: (err: { message: string }) => setParticipantError(err.message),
   };
   const shareUrl = `${window.location.origin}/e/${state.election.code}`;
+  // On a PR preview the access gate's `pp` cookie holds the preview key (see
+  // scripts/preview/README.md). The copied link carries it so it opens on other devices;
+  // the displayed link stays as it looks in production. No cookie in production.
+  const previewKey = document.cookie.match(/(?:^|; )pp=([^;]+)/)?.[1];
+  const copyUrl = previewKey ? `${shareUrl}?pp=${previewKey}` : shareUrl;
 
   const promoteMutation = trpc.election.promoteToTeller.useMutation(participantActionHandlers);
 
@@ -75,7 +80,7 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
   const canStepDown = isTeller && tellerCount > 1;
 
   const copyLink = async () => {
-    await navigator.clipboard.writeText(shareUrl);
+    await navigator.clipboard.writeText(copyUrl);
     setShowToast(true);
     setTimeout(() => setShowToast(false), 2000);
   };
