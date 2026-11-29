@@ -93,6 +93,23 @@ internal names.
 Design docs for in-flight work live in `*_PLAN.md` / `*_DESIGN.md` at the repo root (note:
 several phases there are planned, not yet shipped).
 
+## Tests in PRs
+
+Test where a regression would damage an election; skip where it would only look wrong.
+`pnpm test` and `pnpm lint` must pass before a PR is opened.
+
+- **Required:** changes to vote counting, majority, or `selectWinners` (unit tests in
+  `voting.test.ts`); new or changed tRPC procedures (a router test covering the behavior, its
+  auth tier, and any state it refuses to act in); anything touching anonymity or disclosure
+  (assert what is *absent* from responses and SSE payloads, as `anonymity.test.ts` does).
+- **Bug fixes:** include a test that fails without the fix, wherever the layer has a harness.
+- **Client:** keep decisions about what someone sees or may do in pure functions (or in
+  `packages/shared`) and unit-test them; a `*.test.ts` under `packages/client/src` already runs
+  in `pnpm test`. There is no component-test harness (jsdom / Testing Library) yet, so for
+  UI-only changes check the flow on the PR preview and say what was checked in the PR
+  description.
+- **Not needed:** copy, layout, styling, and thin wiring that only passes data through.
+
 ## PR previews
 
 Every open non-fork PR gets a live test instance at

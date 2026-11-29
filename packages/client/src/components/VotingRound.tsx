@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { trpc } from '../trpc';
 import type { ElectionState, Round } from '@officer-election/shared';
+import { getCandidateOptions } from './candidateOptions';
 
 interface VotingRoundProps {
   state: ElectionState;
@@ -11,37 +12,6 @@ interface VotingRoundProps {
   // the waiting view without altering the ballot.
   mode?: 'vote' | 'change';
   onCancel?: () => void;
-}
-
-interface CandidateOption {
-  id: string;
-  name: string;
-  badge?: string;
-}
-
-function byName<T extends { name: string }>(a: T, b: T) {
-  return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
-}
-
-function getCandidateOptions(state: ElectionState, round: Round): CandidateOption[] {
-  if (state.election.electionType === 'by_election') {
-    let options = state.election.candidates
-      .filter((c) => c.removedAt === null)
-      .map((c) => ({ id: c.id, name: c.name }));
-    if (round.eligibleCandidateIds && round.eligibleCandidateIds.length > 0) {
-      const eligible = new Set(round.eligibleCandidateIds);
-      options = options.filter((o) => eligible.has(o.id));
-    }
-    return options.sort(byName);
-  }
-  return state.participants
-    .filter((p) => p.disqualifiedAt === null)
-    .map((p) => ({
-      id: p.id,
-      name: p.name,
-      badge: p.role === 'teller' ? 'Teller' : undefined,
-    }))
-    .sort(byName);
 }
 
 export default function VotingRound({
