@@ -3,6 +3,7 @@ import { trpc } from '../trpc';
 import type { ElectionState } from '@officer-election/shared';
 import CandidateRoster from './CandidateRoster';
 import ConfirmDialog from './ConfirmDialog';
+import { getCopyUrl } from './inviteLink';
 
 interface LobbyProps {
   state: ElectionState;
@@ -29,11 +30,7 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
     onError: (err: { message: string }) => setParticipantError(err.message),
   };
   const shareUrl = `${window.location.origin}/e/${state.election.code}`;
-  // On a PR preview the access gate's `pp` cookie holds the preview key (see
-  // scripts/preview/README.md). The copied link carries it so it opens on other devices;
-  // the displayed link stays as it looks in production. No cookie in production.
-  const previewKey = document.cookie.match(/(?:^|; )pp=([^;]+)/)?.[1];
-  const copyUrl = previewKey ? `${shareUrl}?pp=${previewKey}` : shareUrl;
+  const copyUrl = getCopyUrl(shareUrl, document.cookie);
 
   const promoteMutation = trpc.election.promoteToTeller.useMutation(participantActionHandlers);
 
