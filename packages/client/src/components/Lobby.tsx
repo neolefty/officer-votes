@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { trpc } from '../trpc';
 import type { ElectionState } from '@officer-election/shared';
 import CandidateRoster from './CandidateRoster';
@@ -17,11 +17,18 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
   const [editingBodySize, setEditingBodySize] = useState(false);
   const [bodySize, setBodySize] = useState('');
   const [settingAsideId, setSettingAsideId] = useState<string | null>(null);
+  // Last failed participant action (make teller, set aside, restore), shown under the list.
+  const [participantError, setParticipantError] = useState<string | null>(null);
+  const participantActionHandlers = {
+    onSuccess: () => {
+      setParticipantError(null);
+      onAction();
+    },
+    onError: (err: { message: string }) => setParticipantError(err.message),
+  };
   const shareUrl = `${window.location.origin}/e/${state.election.code}`;
 
-  const promoteMutation = trpc.election.promoteToTeller.useMutation({
-    onSuccess: () => onAction(),
-  });
+  const promoteMutation = trpc.election.promoteToTeller.useMutation(participantActionHandlers);
 
   const stepDownMutation = trpc.election.stepDownAsTeller.useMutation({
     onSuccess: () => onAction(),
@@ -43,13 +50,9 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
     },
   });
 
-  const disqualifyMutation = trpc.election.disqualifyVoter.useMutation({
-    onSuccess: () => onAction(),
-  });
+  const disqualifyMutation = trpc.election.disqualifyVoter.useMutation(participantActionHandlers);
 
-  const reinstateMutation = trpc.election.reinstateVoter.useMutation({
-    onSuccess: () => onAction(),
-  });
+  const reinstateMutation = trpc.election.reinstateVoter.useMutation(participantActionHandlers);
 
   // Derived each render, so the dialog stays accurate if they vote (or are set
   // aside by another teller) while it is open.
@@ -60,6 +63,13 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
     settingAside !== undefined &&
     state.currentRound !== null &&
     (state.voterStatus?.some((v) => v.participantId === settingAside.id && v.hasVoted) ?? false);
+
+  // Forget the target once it's no longer eligible, so a later restore doesn't
+  // silently reopen the dialog.
+  const settingAsideGone = settingAsideId !== null && settingAside === undefined;
+  useEffect(() => {
+    if (settingAsideGone) setSettingAsideId(null);
+  }, [settingAsideGone]);
 
   const tellerCount = state.participants.filter((p) => p.role === 'teller').length;
   const canStepDown = isTeller && tellerCount > 1;
@@ -222,6 +232,19 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
             );
           })}
         </div>
+        {participantError && (
+          <div role="alert" className="bg-red-50 text-red-800 rounded-lg p-3 mt-3 text-sm flex items-start gap-3">
+            <span className="flex-1">{participantError}</span>
+            <button
+              type="button"
+              onClick={() => setParticipantError(null)}
+              className="text-red-800 hover:text-red-900 font-medium"
+              aria-label="Dismiss"
+            >
+              ×
+            </button>
+          </div>
+        )}
       </div>
 
       {state.election.electionType === 'by_election' && (

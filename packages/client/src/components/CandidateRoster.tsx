@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { trpc } from '../trpc';
 import type { Candidate } from '@officer-election/shared';
 import ConfirmDialog from './ConfirmDialog';
@@ -73,6 +73,13 @@ export default function CandidateRoster({
   };
 
   const removing = activeCandidates.find((c) => c.id === removingId);
+
+  // Forget the target once it leaves the list, so a later restore doesn't
+  // silently reopen the dialog.
+  const removingGone = removingId !== null && removing === undefined;
+  useEffect(() => {
+    if (removingGone) setRemovingId(null);
+  }, [removingGone]);
 
   return (
     <div className="mt-6">
