@@ -71,6 +71,17 @@ function requireNotLocked(round: { closesAt: number | null }): void {
   }
 }
 
+// A ballot without a name is an abstention, which the election must have
+// opted into. A voter who prefers not to choose simply doesn't cast a ballot.
+function requireAbstainAllowed(election: { allowAbstain: boolean }): void {
+  if (!election.allowAbstain) {
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: 'Abstaining is not offered in this election — please choose a name',
+    });
+  }
+}
+
 // Disqualified voters may not cast, change, or retract a ballot. Re-reads the
 // participant row rather than trusting ctx (which was loaded at request start)
 // so a just-landed disqualification is seen — this is the loser-of-the-race
@@ -262,6 +273,8 @@ export const roundRouter = router({
       // Validate candidate if not abstaining. Pool depends on round.electionType.
       if (input.candidateId) {
         await validateCandidate(round, input.candidateId, ctx.election.id);
+      } else {
+        requireAbstainAllowed(ctx.election);
       }
 
       const now = new Date();
@@ -346,6 +359,8 @@ export const roundRouter = router({
 
       if (input.candidateId) {
         await validateCandidate(round, input.candidateId, ctx.election.id);
+      } else {
+        requireAbstainAllowed(ctx.election);
       }
 
       // Re-point this voter's ballot via the ephemeral linkage.

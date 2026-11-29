@@ -71,6 +71,7 @@ const ELECTION_BASE = {
   code: 'ABC123',
   name: 'Test Election',
   bodySize: null,
+  allowAbstain: true,
   createdAt: CREATED_AT,
   expiresAt: '2026-02-01T00:00:00.000Z',
 };

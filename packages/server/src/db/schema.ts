@@ -7,6 +7,10 @@ export const elections = sqliteTable('elections', {
   bodySize: integer('body_size'), // If set, majority is calculated against this, not voter count
   electionType: text('election_type', { enum: ['officer', 'by_election'] }).notNull().default('officer'),
   vacancyCount: integer('vacancy_count'), // null for officer elections; default 1 on by-elections
+  // Whether ballots offer an Abstain choice. The column default (true) only
+  // covers elections that predate the setting; election.create always writes
+  // it explicitly, and new elections default to false there.
+  allowAbstain: integer('allow_abstain', { mode: 'boolean' }).notNull().default(true),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
   expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
 });

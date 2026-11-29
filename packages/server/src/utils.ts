@@ -95,6 +95,7 @@ export async function getElectionState(
     code: election.code,
     name: election.name,
     bodySize: election.bodySize,
+    allowAbstain: election.allowAbstain,
     createdAt: election.createdAt.toISOString(),
     expiresAt: election.expiresAt.toISOString(),
   };

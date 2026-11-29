@@ -18,6 +18,7 @@ interface ElectionBase {
   code: string;
   name: string;
   bodySize: number | null;
+  allowAbstain: boolean; // whether ballots offer an Abstain choice
   createdAt: string;
   expiresAt: string;
 }
