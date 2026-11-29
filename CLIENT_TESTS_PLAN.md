@@ -79,8 +79,9 @@ Candidates, roughly in order of value:
   click cancels and a click inside does not.
 - **`Lobby.tsx`.** Set aside does not mutate until confirmed, and its dialog
   closes when the target stops being eligible; teller-only buttons are absent
-  for voters. (Step Down as Teller and Make Teller mutate immediately today.
-  If they gain confirm dialogs, add "no mutate until confirmed" for them too.)
+  for voters. (Step Down as Teller and Make Teller gain confirm dialogs in #12;
+  once that lands, add "no mutate until confirmed" and "dialog closes when its
+  target stops being eligible" for them too.)
 - **`TellerControls.tsx` Cancel Round.** Confirm sends the round id captured
   when the dialog opened; nothing is sent without confirm; the dialog closes if
   that round stops being the open one.
