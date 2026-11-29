@@ -221,10 +221,12 @@ async function getRoundResult(
   const threshold = getMajorityThreshold(majorityBase);
 
   // Apply disclosure level (same for every viewer): `none` withholds the
-  // tally; `top`/`top_no_count` show only the top names (no abstain row),
-  // and top_no_count zeroes their counts.
+  // tally and whether anyone was elected; `top`/`top_no_count` show only the
+  // top names (no abstain row), and top_no_count zeroes their counts.
+  let disclosedMajority: boolean | null = hasWinnerMajority;
   if (round.disclosureLevel === 'none') {
     tallies = [];
+    disclosedMajority = null;
   } else if (round.disclosureLevel === 'top' || round.disclosureLevel === 'top_no_count') {
     tallies = getTopCandidates(tallies);
     if (round.disclosureLevel === 'top_no_count') {
@@ -237,7 +239,7 @@ async function getRoundResult(
     round: formatRound(round),
     tallies,
     totalVotes: votes.length,
-    hasMajority: hasWinnerMajority,
+    hasMajority: disclosedMajority,
     majorityThreshold: threshold,
   };
 }

@@ -141,7 +141,11 @@ function ByElectionTopLog({
   // null only under `none`, which never reaches this view.
   if (!selection) return null;
   if (selection.outcome === 'no_votes') {
-    return <p className="text-sm text-gray-500">No votes cast</p>;
+    return (
+      <p className="text-sm text-gray-500">
+        {result.totalVotes > 0 ? 'All ballots abstained — no name received votes' : 'No votes cast'}
+      </p>
+    );
   }
   const elected = selection.outcome === 'decisive' ? selection.winners : selection.decisiveWinners;
   const tied = selection.outcome === 'tie' ? selection.tiedCandidates : [];

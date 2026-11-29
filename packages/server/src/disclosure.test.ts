@@ -115,8 +115,11 @@ function expectRedacted(sc: Scenario, level: DisclosureLevel, result: RoundResul
     expect(findKeyPaths(result, 'count')).toEqual([]);
     expect(findKeyPaths(result, 'candidateId')).toEqual([]);
     expect(findKeyPaths(result, 'candidateName')).toEqual([]);
+    // No outcome either: whether anyone was elected is withheld.
     if (result.electionType === 'by_election') {
       expect(result.selection).toBeNull();
+    } else {
+      expect(result.hasMajority).toBeNull();
     }
     return;
   }
@@ -236,6 +239,39 @@ describe('disclosure ordering', () => {
     const winners = (r: typeof xAhead) =>
       r.selection?.outcome === 'decisive' ? names(r.selection.winners) : [];
     expect(winners(xAhead)).toEqual(winners(yAhead));
+  });
+});
+
+describe('officer `none` carries no outcome', () => {
+  // Same body, same number of ballots; one round elects someone, one doesn't.
+  // Under `none` every voter-facing view must be indistinguishable.
+  async function noneViews(elects: boolean) {
+    const s = await seed({ voters: 4 });
+    const [a, b] = [s.voters[0].id, s.voters[1].id];
+    await cast(s, elects ? [a, a, a, b] : [a, a, b, b]);
+    const broadcast = await reveal({ s, topIds: [], hiddenIds: [], fullTally: new Map() }, 'none');
+    const state = await s.callerFor(s.voters[2]).election.get();
+    const strip = (r: RoundResult | null | undefined) =>
+      r ? { ...r, round: { disclosureLevel: r.round.disclosureLevel } } : r;
+    return {
+      broadcast: strip(broadcast),
+      latest: strip(state.result),
+      log: state.roundLog.map((e) => strip(e.result)),
+    };
+  }
+
+  it('sends hasMajority: null on election.get, the log and round_ended', async () => {
+    for (const elects of [true, false]) {
+      const views = await noneViews(elects);
+      expect(views.broadcast).toMatchObject({ electionType: 'officer', hasMajority: null });
+      expect(views.latest).toMatchObject({ electionType: 'officer', hasMajority: null });
+      // The log withholds the whole result under `none`.
+      expect(views.log).toEqual([null]);
+    }
+  });
+
+  it('a round that elected someone looks the same as one that did not', async () => {
+    expect(await noneViews(true)).toEqual(await noneViews(false));
   });
 });
 

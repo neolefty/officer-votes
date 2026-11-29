@@ -24,10 +24,20 @@ function OfficerResults({
   const topCandidates = actualVotes.filter((t) => t.count === topCount);
   const isTie = topCandidates.length > 1;
 
+  // hasMajority is null when withheld (level `none`): unknown, never
+  // "no majority". Only `true` counts as a majority.
+  const majority = hasMajority === true;
+  const majorityNote =
+    hasMajority === null
+      ? null
+      : hasMajority
+        ? 'Majority achieved'
+        : `No majority yet (${majorityThreshold} needed)`;
+
   // Color scheme based on majority status
-  const bgColor = hasMajority ? 'bg-green-50' : 'bg-yellow-50';
-  const textColor = hasMajority ? 'text-green-700' : 'text-yellow-700';
-  const borderColor = hasMajority ? 'border-green-200' : 'border-yellow-200';
+  const bgColor = majority ? 'bg-green-50' : 'bg-yellow-50';
+  const textColor = majority ? 'text-green-700' : 'text-yellow-700';
+  const borderColor = majority ? 'border-green-200' : 'border-yellow-200';
 
   return (
     <div className="text-center">
@@ -57,7 +67,9 @@ function OfficerResults({
             </>
           ) : topCandidates[0] ? (
             <>
-              <p className="text-lg mb-2">{hasMajority ? 'Elected:' : 'Most votes:'}</p>
+              {hasMajority !== null && (
+                <p className="text-lg mb-2">{hasMajority ? 'Elected:' : 'Most votes:'}</p>
+              )}
               <p className={`text-3xl font-bold ${textColor}`}>
                 {topCandidates[0].candidateName || 'Abstain'}
               </p>
@@ -66,11 +78,11 @@ function OfficerResults({
               )}
             </>
           ) : (
-            <p className="text-gray-600">No votes cast</p>
+            <p className="text-gray-600">
+              {totalVotes > 0 ? 'All ballots abstained — no name received votes' : 'No votes cast'}
+            </p>
           )}
-          <p className="text-gray-500 mt-4 text-sm">
-            {hasMajority ? 'Majority achieved' : `No majority yet (${majorityThreshold} needed)`}
-          </p>
+          {majorityNote && <p className="text-gray-500 mt-4 text-sm">{majorityNote}</p>}
         </div>
       ) : (
         <div className="space-y-3">
@@ -93,8 +105,8 @@ function OfficerResults({
             );
           })}
           <p className="text-sm text-gray-500 mt-4">
-            {totalVotes} total votes cast ·{' '}
-            {hasMajority ? 'Majority achieved' : `No majority yet (${majorityThreshold} needed)`}
+            {totalVotes} total votes cast
+            {majorityNote && ` · ${majorityNote}`}
           </p>
         </div>
       )}
@@ -143,7 +155,9 @@ function ByElectionResults({
         </div>
       ) : selection.outcome === 'no_votes' ? (
         <div className="bg-gray-50 rounded-xl p-6">
-          <p className="text-gray-600">No votes cast.</p>
+          <p className="text-gray-600">
+            {totalVotes > 0 ? 'All ballots abstained — no name received votes' : 'No votes cast.'}
+          </p>
         </div>
       ) : round.disclosureLevel === 'top' || round.disclosureLevel === 'top_no_count' ? (
         <ByElectionTopBlock

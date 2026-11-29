@@ -574,7 +574,7 @@ export const roundRouter = router({
             : `${votes.length} votes cast`;
           throw new TRPCError({
             code: 'BAD_REQUEST',
-            message: `Cannot use "top without count" without a majority (>${Math.floor(majorityBase / 2)} of ${baseDesc}). Please choose another disclosure option.`,
+            message: `"Show who was elected only" needs a majority (more than ${Math.floor(majorityBase / 2)} of ${baseDesc}). Please choose another disclosure option.`,
           });
         }
       }
