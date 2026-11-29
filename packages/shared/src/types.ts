@@ -132,6 +132,9 @@ export interface ElectionState {
   voterStatus?: VoterStatus[];
   // Tellers only: full tally of `pendingRound`, for review before disclosure.
   pendingResult?: CloseVotingResult;
+  // Tellers only: the disclosure option currently highlighted on the tellers'
+  // shared review of `pendingRound`. null until a teller picks one.
+  pendingDisclosure?: DisclosureLevel | null;
   result?: RoundResult;
   roundLog: RoundLogEntry[];
   // Server clock at response time (unix ms) so clients can run closing-time

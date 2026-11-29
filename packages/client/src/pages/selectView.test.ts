@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { selectView, type ViewToggles } from './selectView';
+import { selectDisclosure, selectView, type ViewToggles } from './selectView';
 import {
   makeCloseVotingResult,
   makeOfficerResult,
@@ -147,7 +147,13 @@ describe('selectView', () => {
         kind: 'teller_review',
         round: closedRound,
         results: pendingResult,
+        selectedDisclosure: selectDisclosure(pendingResult, undefined),
       });
+    });
+
+    it('highlights the option a teller picked', () => {
+      const view = selectView({ ...tellerState, pendingDisclosure: 'all' }, LATEST);
+      expect(view.main).toMatchObject({ kind: 'teller_review', selectedDisclosure: 'all' });
     });
 
     it('prefers the review over an earlier result', () => {
@@ -237,5 +243,38 @@ describe('selectView', () => {
     const me = makeParticipant('me', { name: 'Dana' });
     expect(selectView(makeState({ participants: [me] }), LATEST).me).toEqual(me);
     expect(selectView(makeState({ participants: [] }), LATEST).me).toBeUndefined();
+  });
+});
+
+describe('selectDisclosure', () => {
+  const majority = makeCloseVotingResult();
+  const noMajority = { ...majority, hasMajority: false };
+  const byElection = {
+    electionType: 'by_election' as const,
+    tallies: [],
+    totalVotes: 0,
+    selection: { outcome: 'no_votes' as const },
+    vacancyCount: 1,
+  };
+
+  it('defaults to announcing who was elected when an officer round has a majority', () => {
+    expect(selectDisclosure(majority, null)).toBe('top_no_count');
+  });
+
+  it('defaults to most votes with counts when there is no majority', () => {
+    expect(selectDisclosure(noMajority, undefined)).toBe('top');
+  });
+
+  it('defaults a by-election to counts', () => {
+    expect(selectDisclosure(byElection, null)).toBe('top');
+  });
+
+  it('follows the option a teller picked', () => {
+    expect(selectDisclosure(majority, 'none')).toBe('none');
+    expect(selectDisclosure(byElection, 'top_no_count')).toBe('top_no_count');
+  });
+
+  it('ignores a pick that an officer round without a majority cannot share', () => {
+    expect(selectDisclosure(noMajority, 'top_no_count')).toBe('top');
   });
 });

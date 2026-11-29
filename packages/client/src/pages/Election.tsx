@@ -202,6 +202,7 @@ export default function Election() {
             key={main.round.id}
             round={main.round}
             results={main.results}
+            selectedDisclosure={main.selectedDisclosure}
             onAction={() => refetch()}
             onTieRunoff={setRunoffRequest}
           />
