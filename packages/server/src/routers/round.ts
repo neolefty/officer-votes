@@ -12,11 +12,10 @@ import {
   CancelRoundSchema,
   CloseVotingSchema,
   SetRoundClosesAtSchema,
-  selectWinners,
 } from '@officer-election/shared';
 import type { CloseVotingResult } from '@officer-election/shared';
 import { sseManager } from '../sse.js';
-import { getElectionState, countVotes, buildTallies, hasMajority, getMajorityThreshold } from '../utils.js';
+import { getElectionState, getCloseVotingResult, countVotes, hasMajority } from '../utils.js';
 
 // Validate that candidateId is a legal choice for this round. Pool depends on
 // round.electionType: by_election => candidates roster (+ per-round eligibility),
@@ -486,54 +485,13 @@ export const roundRouter = router({
         .set({ participantId: null })
         .where(eq(schema.votes.roundId, input.roundId));
 
-      const votes = await db.query.votes.findMany({
-        where: eq(schema.votes.roundId, input.roundId),
-      });
-      const voteCounts = countVotes(votes);
-
-      // Broadcast that voting is closed (but not results)
+      // Broadcast that voting is closed (but not results: those go only to
+      // tellers, via the return value here and `pendingResult` in election state)
       sseManager.broadcast(ctx.election.id, 'voting_closed', {
         roundId: input.roundId,
       });
 
-      if (round.electionType === 'by_election') {
-        const candidateRows = await db.query.candidates.findMany({
-          where: eq(schema.candidates.electionId, ctx.election.id),
-        });
-        const nameById = new Map(candidateRows.map((c) => [c.id, c.name]));
-        const tallies = buildTallies(voteCounts, nameById);
-        const vacancyCount = ctx.election.vacancyCount ?? 1;
-        const selection = selectWinners(tallies, vacancyCount);
-        return {
-          electionType: 'by_election',
-          tallies,
-          totalVotes: votes.length,
-          selection,
-          vacancyCount,
-        };
-      }
-
-      const participants = await db.query.participants.findMany({
-        where: eq(schema.participants.electionId, ctx.election.id),
-      });
-      const nameById = new Map(participants.map((p) => [p.id, p.name]));
-      const tallies = buildTallies(voteCounts, nameById);
-
-      // Calculate majority info (excluding abstentions - they can't "win")
-      const majorityBase = ctx.election.bodySize || votes.length;
-      const majorityThreshold = getMajorityThreshold(majorityBase);
-      const actualVotes = tallies.filter((t) => t.candidateId !== null);
-      const topCount = actualVotes[0]?.count || 0;
-      const hasWon = hasMajority(topCount, majorityBase);
-
-      return {
-        electionType: 'officer',
-        tallies,
-        totalVotes: votes.length,
-        majorityThreshold,
-        hasMajority: hasWon,
-        bodySize: ctx.election.bodySize,
-      };
+      return getCloseVotingResult(round, ctx.election);
     }),
 
   end: tellerProcedure
@@ -542,12 +500,17 @@ export const roundRouter = router({
       const round = await db.query.rounds.findFirst({
         where: and(
           eq(schema.rounds.id, input.roundId),
-          eq(schema.rounds.electionId, ctx.election.id),
-          eq(schema.rounds.status, 'closed')
+          eq(schema.rounds.electionId, ctx.election.id)
         ),
       });
 
-      if (!round) {
+      // Every teller can share from the review screen; the first one decides.
+      // A later press is a no-op rather than an error.
+      if (round?.status === 'revealed') {
+        return { success: true };
+      }
+
+      if (!round || round.status !== 'closed') {
         throw new TRPCError({ code: 'NOT_FOUND', message: 'Round not found or voting not closed yet' });
       }
 
@@ -578,7 +541,9 @@ export const roundRouter = router({
           status: 'revealed',
           disclosureLevel: input.disclosureLevel,
         })
-        .where(eq(schema.rounds.id, input.roundId));
+        // Conditional on `closed` so a concurrent share by another teller
+        // can't overwrite the disclosure level already revealed.
+        .where(and(eq(schema.rounds.id, input.roundId), eq(schema.rounds.status, 'closed')));
 
       // Broadcast to all participants
       const state = await getElectionState(ctx.election, ctx.participant);

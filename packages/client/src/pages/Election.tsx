@@ -8,6 +8,7 @@ import Lobby from '../components/Lobby';
 import VotingRound from '../components/VotingRound';
 import RoundResults from '../components/RoundResults';
 import TellerControls from '../components/TellerControls';
+import TellerReview from '../components/TellerReview';
 import ElectionLog from '../components/ElectionLog';
 import ClosingTimeBanner from '../components/ClosingTimeBanner';
 import { useClosingTime } from '../hooks/useClosingTime';
@@ -18,6 +19,8 @@ export default function Election() {
   const [showLog, setShowLog] = useState(false);
   const [showLobby, setShowLobby] = useState(false);
   const [changing, setChanging] = useState(false);
+  const [runoffRequest, setRunoffRequest] = useState<{ id: string; name: string }[] | null>(null);
+  const clearRunoffRequest = useCallback(() => setRunoffRequest(null), []);
 
   const hasToken = !!getToken();
 
@@ -43,6 +46,16 @@ export default function Election() {
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally only react to id changes
   }, [state?.currentRound?.id]);
+
+  // Bring every teller to the shared review when voting closes, even if they
+  // were on the Participants or Log tab.
+  useEffect(() => {
+    if (state?.pendingRound && state.isTeller) {
+      setShowLobby(false);
+      setShowLog(false);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally only react to id changes
+  }, [state?.pendingRound?.id]);
 
   // If the lock lands while a voter is mid-change, bounce back to the waiting
   // view (the server would reject the change anyway).
@@ -190,8 +203,16 @@ export default function Election() {
               onVoted={() => refetch()}
             />
           )
+        ) : state.pendingRound && state.pendingResult ? (
+          <TellerReview
+            key={state.pendingRound.id}
+            round={state.pendingRound}
+            results={state.pendingResult}
+            onAction={() => refetch()}
+            onTieRunoff={setRunoffRequest}
+          />
         ) : state.pendingRound ? (
-          <WaitingForDisclosure round={state.pendingRound} isTeller={state.isTeller} />
+          <WaitingForDisclosure round={state.pendingRound} />
         ) : state.result ? (
           <RoundResults result={state.result} />
         ) : (
@@ -200,7 +221,12 @@ export default function Election() {
       </main>
 
       {state.isTeller && !showLog && (
-        <TellerControls state={state} onAction={() => refetch()} />
+        <TellerControls
+          state={state}
+          onAction={() => refetch()}
+          runoffRequest={runoffRequest}
+          onRunoffHandled={clearRunoffRequest}
+        />
       )}
     </div>
   );
@@ -342,13 +368,7 @@ function WaitingForResults({
   );
 }
 
-function WaitingForDisclosure({
-  round,
-  isTeller,
-}: {
-  round: Round;
-  isTeller: boolean;
-}) {
+function WaitingForDisclosure({ round }: { round: Round }) {
   return (
     <div className="text-center py-12">
       <h2 className="text-xl font-semibold mb-2">Results: {round.office}</h2>
@@ -356,9 +376,7 @@ function WaitingForDisclosure({
 
       <div className="bg-gray-50 rounded-xl p-6">
         <p className="text-gray-600">
-          {isTeller
-            ? 'Voting has ended. Another teller is preparing to share the results...'
-            : 'Voting has ended. The teller is preparing to share the results...'}
+          Voting has ended. The tellers are preparing to share the results...
         </p>
       </div>
     </div>

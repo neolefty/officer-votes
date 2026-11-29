@@ -10,6 +10,7 @@ import {
 } from '@officer-election/shared';
 import type {
   Candidate,
+  CloseVotingResult,
   Election,
   ElectionState,
   RoundLogEntry,
@@ -53,6 +54,13 @@ export async function getElectionState(
   let hasVoted = false;
   let voterStatus: { participantId: string; hasVoted: boolean }[] | undefined;
   let result: RoundResult | undefined;
+  let pendingResult: CloseVotingResult | undefined;
+
+  // Every teller reviews the full tally while the round awaits disclosure.
+  // Teller-only: voters must not receive undisclosed tallies.
+  if (pendingRound && participant.role === 'teller') {
+    pendingResult = await getCloseVotingResult(pendingRound, election);
+  }
 
   if (currentRound) {
     const voteRecords = await db.query.voteRecords.findMany({
@@ -143,9 +151,58 @@ export async function getElectionState(
     totalParticipants: activeParticipants.length,
     hasVoted,
     voterStatus,
+    pendingResult,
     result,
     roundLog,
     serverNow: Date.now(),
+  };
+}
+
+// The full, unfiltered tally of a closed round, for the tellers' review before
+// they choose a disclosure level. Teller-only data — never broadcast it.
+export async function getCloseVotingResult(
+  round: typeof schema.rounds.$inferSelect,
+  election: typeof schema.elections.$inferSelect
+): Promise<CloseVotingResult> {
+  const votes = await db.query.votes.findMany({
+    where: eq(schema.votes.roundId, round.id),
+  });
+  const voteCounts = countVotes(votes);
+
+  if (round.electionType === 'by_election') {
+    const candidateRows = await db.query.candidates.findMany({
+      where: eq(schema.candidates.electionId, election.id),
+    });
+    const nameById = new Map(candidateRows.map((c) => [c.id, c.name]));
+    const tallies = buildTallies(voteCounts, nameById);
+    const vacancyCount = election.vacancyCount ?? 1;
+    return {
+      electionType: 'by_election',
+      tallies,
+      totalVotes: votes.length,
+      selection: selectWinners(tallies, vacancyCount),
+      vacancyCount,
+    };
+  }
+
+  const participants = await db.query.participants.findMany({
+    where: eq(schema.participants.electionId, election.id),
+  });
+  const nameById = new Map(participants.map((p) => [p.id, p.name]));
+  const tallies = buildTallies(voteCounts, nameById);
+
+  // Majority excludes abstentions - they can't be elected
+  const majorityBase = election.bodySize || votes.length;
+  const actualVotes = tallies.filter((t) => t.candidateId !== null);
+  const topCount = actualVotes[0]?.count || 0;
+
+  return {
+    electionType: 'officer',
+    tallies,
+    totalVotes: votes.length,
+    majorityThreshold: getMajorityThreshold(majorityBase),
+    hasMajority: hasMajority(topCount, majorityBase),
+    bodySize: election.bodySize,
   };
 }
 
