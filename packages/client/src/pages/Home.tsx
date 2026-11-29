@@ -382,8 +382,16 @@ export default function Home() {
           >
             Regional Bah&aacute;&apos;&iacute; Council of the Midwestern States
           </a>{' '}
-          and the Local Spiritual Assembly of the Bah&aacute;&apos;&iacute;s of West Lafayette,
-          Indiana.
+          and the{' '}
+          <a
+            href="https://wlbahai.org"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-blue-600 hover:text-blue-800 hover:underline"
+          >
+            Local Spiritual Assembly of the Bah&aacute;&apos;&iacute;s of West Lafayette, Indiana
+          </a>
+          .
         </p>
       </footer>
     </div>
