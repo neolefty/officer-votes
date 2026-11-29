@@ -71,7 +71,7 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
     if (settingAsideGone) setSettingAsideId(null);
   }, [settingAsideGone]);
 
-  // Same pattern for Make Teller: only while I am a teller and they are still a
+  // Same pattern for Make teller: only while I am a teller and they are still a
   // voter who can be promoted.
   const promoting = state.participants.find(
     (p) => isTeller && p.id === promotingId && p.role !== 'teller' && p.disqualifiedAt === null
@@ -211,7 +211,7 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
                         disabled={stepDownMutation.isPending}
                         className="text-xs text-gray-500 hover:text-gray-700 disabled:opacity-50 py-2 px-3 sm:py-0 sm:px-0 bg-gray-100 sm:bg-transparent rounded-lg sm:rounded-none hover:bg-gray-200 sm:hover:bg-transparent"
                       >
-                        Step Down as Teller
+                        Step down as teller
                       </button>
                     )}
                     {!isTellerRole && isTeller && !isDisqualified && (
@@ -220,7 +220,7 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
                         disabled={promoteMutation.isPending}
                         className="text-xs text-blue-600 hover:text-blue-800 disabled:opacity-50 py-2 px-3 sm:py-0 sm:px-0 bg-blue-50 sm:bg-transparent rounded-lg sm:rounded-none hover:bg-blue-100 sm:hover:bg-transparent"
                       >
-                        Make Teller
+                        Make teller
                       </button>
                     )}
                     {!isTellerRole && isTeller && !isMe && (
@@ -363,8 +363,8 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
             setPromotingId(null);
           }}
         >
-          They&rsquo;ll be able to run rounds, see who has voted, and manage participants. Only they
-          can step down afterward.
+          They&rsquo;ll be able to run rounds, see who has voted, and set aside or restore
+          participants. Afterward, only they can undo this, by stepping down.
         </ConfirmDialog>
       )}
 
@@ -379,8 +379,8 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
             setConfirmingStepDown(false);
           }}
         >
-          You&rsquo;ll stay in the election as a voter. Only another teller can make you a teller
-          again.
+          You&rsquo;ll stay in the election as a voter. Another teller can make you a teller again
+          if needed.
         </ConfirmDialog>
       )}
 
