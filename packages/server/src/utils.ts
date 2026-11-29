@@ -168,12 +168,16 @@ async function getRoundResult(
     const nameById = new Map(candidateRows.map((c) => [c.id, c.name]));
     let tallies = buildTallies(voteCounts, nameById);
     const vacancyCount = election.vacancyCount ?? 1;
-    let selection = selectWinners(tallies, vacancyCount);
+    let selection: WinnerSelection | null = selectWinners(tallies, vacancyCount);
 
-    // Disclosure filtering for non-teller view: limit visible tallies
-    // to the candidates surfaced by the selection. For top_no_count, also
-    // zero out counts on the selection so they don't leak over the wire.
-    if (round.disclosureLevel === 'top' || round.disclosureLevel === 'top_no_count') {
+    // Disclosure filtering (same for every viewer, tellers included): `none`
+    // withholds names and counts; `top`/`top_no_count` limit visible tallies
+    // to the candidates surfaced by the selection, and top_no_count also
+    // zeroes every count so none leak over the wire.
+    if (round.disclosureLevel === 'none') {
+      tallies = [];
+      selection = null;
+    } else if (round.disclosureLevel === 'top' || round.disclosureLevel === 'top_no_count') {
       const visibleIds = new Set<string>();
       if (selection.outcome === 'decisive') {
         for (const w of selection.winners) {
@@ -189,6 +193,7 @@ async function getRoundResult(
       }
       tallies = tallies.filter((t) => t.candidateId !== null && visibleIds.has(t.candidateId));
       if (round.disclosureLevel === 'top_no_count') {
+        tallies = zeroCounts(tallies);
         selection = redactCounts(selection);
       }
     }
@@ -214,9 +219,16 @@ async function getRoundResult(
   const hasWinnerMajority = hasMajority(topCount, majorityBase);
   const threshold = getMajorityThreshold(majorityBase);
 
-  // Apply disclosure level - only show top candidates
-  if (round.disclosureLevel === 'top' || round.disclosureLevel === 'top_no_count') {
+  // Apply disclosure level (same for every viewer): `none` withholds the
+  // tally; `top`/`top_no_count` show only the top names (no abstain row),
+  // and top_no_count zeroes their counts.
+  if (round.disclosureLevel === 'none') {
+    tallies = [];
+  } else if (round.disclosureLevel === 'top' || round.disclosureLevel === 'top_no_count') {
     tallies = getTopCandidates(tallies);
+    if (round.disclosureLevel === 'top_no_count') {
+      tallies = zeroCounts(tallies);
+    }
   }
 
   return {
@@ -229,18 +241,22 @@ async function getRoundResult(
   };
 }
 
+function zeroCounts(tallies: VoteTally[]): VoteTally[] {
+  return tallies.map((t) => ({ ...t, count: 0 }));
+}
+
 function redactCounts(selection: WinnerSelection): WinnerSelection {
   if (selection.outcome === 'decisive') {
     return {
       outcome: 'decisive',
-      winners: selection.winners.map((w) => ({ ...w, count: 0 })),
+      winners: zeroCounts(selection.winners),
     };
   }
   if (selection.outcome === 'tie') {
     return {
       outcome: 'tie',
-      decisiveWinners: selection.decisiveWinners.map((w) => ({ ...w, count: 0 })),
-      tiedCandidates: selection.tiedCandidates.map((t) => ({ ...t, count: 0 })),
+      decisiveWinners: zeroCounts(selection.decisiveWinners),
+      tiedCandidates: zeroCounts(selection.tiedCandidates),
       seatsContested: selection.seatsContested,
     };
   }

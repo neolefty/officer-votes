@@ -559,7 +559,14 @@ export const roundRouter = router({
 
         const voteCounts = countVotes(votes);
         const majorityBase = ctx.election.bodySize || votes.length;
-        const topCount = Math.max(...voteCounts.values(), 0);
+        // Exclude abstentions (null key), matching closeVoting/getRoundResult:
+        // an abstain "majority" elects nobody.
+        const topCount = Math.max(
+          0,
+          ...Array.from(voteCounts)
+            .filter(([candidateId]) => candidateId !== null)
+            .map(([, count]) => count)
+        );
 
         if (!hasMajority(topCount, majorityBase)) {
           const baseDesc = ctx.election.bodySize

@@ -1,4 +1,4 @@
-import type { RoundResult } from '@officer-election/shared';
+import type { RoundResult, WinnerSelection } from '@officer-election/shared';
 
 interface RoundResultsProps {
   result: RoundResult;
@@ -112,11 +112,12 @@ function ByElectionResults({
 
   const winnerIds = new Set<string>();
   const tiedIds = new Set<string>();
-  if (selection.outcome === 'decisive') {
+  // selection is null when the level is `none` (withheld server-side).
+  if (selection?.outcome === 'decisive') {
     for (const w of selection.winners) {
       if (w.candidateId) winnerIds.add(w.candidateId);
     }
-  } else if (selection.outcome === 'tie') {
+  } else if (selection?.outcome === 'tie') {
     for (const w of selection.decisiveWinners) {
       if (w.candidateId) winnerIds.add(w.candidateId);
     }
@@ -135,7 +136,7 @@ function ByElectionResults({
         </p>
       )}
 
-      {round.disclosureLevel === 'none' ? (
+      {round.disclosureLevel === 'none' || !selection ? (
         <div className="bg-gray-50 rounded-xl p-6">
           <p className="text-gray-600">The teller has chosen not to disclose vote totals.</p>
           <p className="text-sm text-gray-500 mt-2">{totalVotes} total votes cast</p>
@@ -192,7 +193,7 @@ function ByElectionTopBlock({
   selection,
   showCounts,
 }: {
-  selection: Extract<RoundResult, { electionType: 'by_election' }>['selection'];
+  selection: WinnerSelection;
   showCounts: boolean;
 }) {
   if (selection.outcome === 'decisive') {

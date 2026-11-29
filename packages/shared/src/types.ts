@@ -93,6 +93,10 @@ export type CloseVotingResult =
       vacancyCount: number;
     });
 
+// A revealed result, redacted server-side to the round's disclosure level:
+// `all` = full tally; `top` = only the top names (no abstain row), with counts;
+// `top_no_count` = the same names with every count zeroed; `none` = no tallies
+// (and, for by-elections, `selection: null`).
 interface RoundResultBase {
   round: Round;
   tallies: VoteTally[];
@@ -107,7 +111,8 @@ export type RoundResult =
     })
   | (RoundResultBase & {
       electionType: 'by_election';
-      selection: WinnerSelection;
+      /** null when the disclosure level is `none`. */
+      selection: WinnerSelection | null;
       vacancyCount: number;
     });
 

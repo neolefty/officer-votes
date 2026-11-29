@@ -138,6 +138,8 @@ function ByElectionTopLog({
   showCounts: boolean;
 }) {
   const selection = result.selection;
+  // null only under `none`, which never reaches this view.
+  if (!selection) return null;
   if (selection.outcome === 'no_votes') {
     return <p className="text-sm text-gray-500">No votes cast</p>;
   }
