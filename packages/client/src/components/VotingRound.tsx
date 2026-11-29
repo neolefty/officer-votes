@@ -143,18 +143,20 @@ export default function VotingRound({
           </button>
         ))}
 
-        <button
-          type="button"
-          onClick={handleAbstain}
-          aria-pressed={isAbstain}
-          className={`w-full p-4 text-left rounded-lg border-2 transition ${
-            isAbstain
-              ? 'border-gray-500 bg-gray-50'
-              : 'border-gray-200 hover:border-gray-300'
-          }`}
-        >
-          <span className="text-gray-600">Abstain</span>
-        </button>
+        {state.election.allowAbstain && (
+          <button
+            type="button"
+            onClick={handleAbstain}
+            aria-pressed={isAbstain}
+            className={`w-full p-4 text-left rounded-lg border-2 transition ${
+              isAbstain
+                ? 'border-gray-500 bg-gray-50'
+                : 'border-gray-200 hover:border-gray-300'
+            }`}
+          >
+            <span className="text-gray-600">Abstain</span>
+          </button>
+        )}
       </fieldset>
 
       <button

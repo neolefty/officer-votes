@@ -77,6 +77,17 @@ function requireNotLocked(round: { closesAt: number | null }): void {
 // resolver for DQ vs vote: disqualifyVoter sets disqualifiedAt before deleting
 // the ballot, so a racing mutation is either rejected here or its ballot is
 // swept up by the delete.
+// A ballot without a name is an abstention, which the election must have
+// opted into. A voter who prefers not to choose simply doesn't cast a ballot.
+function requireAbstainAllowed(election: { allowAbstain: boolean }): void {
+  if (!election.allowAbstain) {
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: 'Abstaining is not offered in this election — please choose a name',
+    });
+  }
+}
+
 async function requireNotDisqualified(participantId: string): Promise<void> {
   const participant = await db.query.participants.findFirst({
     where: eq(schema.participants.id, participantId),
@@ -262,6 +273,8 @@ export const roundRouter = router({
       // Validate candidate if not abstaining. Pool depends on round.electionType.
       if (input.candidateId) {
         await validateCandidate(round, input.candidateId, ctx.election.id);
+      } else {
+        requireAbstainAllowed(ctx.election);
       }
 
       const now = new Date();
@@ -346,6 +359,8 @@ export const roundRouter = router({
 
       if (input.candidateId) {
         await validateCandidate(round, input.candidateId, ctx.election.id);
+      } else {
+        requireAbstainAllowed(ctx.election);
       }
 
       // Re-point this voter's ballot via the ephemeral linkage.

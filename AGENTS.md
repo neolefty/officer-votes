@@ -68,7 +68,9 @@ internal names.
 - **Round** — one vote, for an office or a vacancy; `status` flows `voting → closed → revealed`
   (or `cancelled`). Carries a `disclosureLevel`, and for re-votes an `eligibleCandidateIds`
   subset.
-- **Vote** — anonymous; `candidateId` null = abstain.
+- **Vote** — anonymous; `candidateId` null = abstain, accepted only when the election's
+  `allowAbstain` is set (chosen at creation, off by default; elections that predate the setting
+  keep it on).
 - **VoteRecord** — tracks *who* voted (not how), for participation display.
 
 ## Domain rules

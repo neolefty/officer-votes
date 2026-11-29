@@ -124,6 +124,15 @@ export async function runMigrations(
     // Column already exists, ignore
   }
 
+  // Optional Abstain choice. DEFAULT 1 so elections created before the setting
+  // existed keep the Abstain choice they already had; new elections write the
+  // value explicitly (default off).
+  try {
+    await db.run(sql`ALTER TABLE elections ADD COLUMN allow_abstain INTEGER NOT NULL DEFAULT 1`);
+  } catch {
+    // Column already exists, ignore
+  }
+
   // By-election support: add election_type + eligible_candidate_ids to rounds
   try {
     await db.run(sql`ALTER TABLE rounds ADD COLUMN election_type TEXT NOT NULL DEFAULT 'officer'`);
