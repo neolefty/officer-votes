@@ -130,6 +130,8 @@ export interface ElectionState {
   totalParticipants: number;
   hasVoted: boolean;
   voterStatus?: VoterStatus[];
+  // Tellers only: full tally of `pendingRound`, for review before disclosure.
+  pendingResult?: CloseVotingResult;
   result?: RoundResult;
   roundLog: RoundLogEntry[];
   // Server clock at response time (unix ms) so clients can run closing-time

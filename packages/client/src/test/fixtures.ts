@@ -1,5 +1,6 @@
 import type {
   Candidate,
+  CloseVotingResult,
   ElectionState,
   Participant,
   Round,
@@ -66,6 +67,21 @@ export function makeOfficerResult(round: Round): RoundResult {
   };
 }
 
+/** The full, undisclosed tally a teller reviews for a closed officer round. */
+export function makeCloseVotingResult(): CloseVotingResult {
+  return {
+    electionType: 'officer',
+    tallies: [
+      { candidateId: 'alice', candidateName: 'Alice', count: 2 },
+      { candidateId: null, candidateName: null, count: 1 },
+    ],
+    totalVotes: 3,
+    majorityThreshold: 2,
+    hasMajority: true,
+    bodySize: null,
+  };
+}
+
 const ELECTION_BASE = {
   id: 'election-1',
   code: 'ABC123',
@@ -78,6 +94,10 @@ const ELECTION_BASE = {
 
 /** An officer election with no round open, seen by the voter `me`. */
 export function makeState(overrides: Partial<ElectionState> = {}): ElectionState {
+  // Mirrors the server: the undisclosed tally is only ever sent to tellers.
+  if (overrides.pendingResult && !overrides.isTeller) {
+    throw new Error('pendingResult belongs only in teller state; use makeTellerState');
+  }
   return {
     election: { ...ELECTION_BASE, electionType: 'officer', vacancyCount: null },
     participants: [makeParticipant('me')],
@@ -101,6 +121,15 @@ export function makeByElectionState(
 ): ElectionState {
   return makeState({
     election: { ...ELECTION_BASE, electionType: 'by_election', vacancyCount: 1, candidates },
+    ...overrides,
+  });
+}
+
+/** Like `makeState`, but seen by `me` as a teller. */
+export function makeTellerState(overrides: Partial<ElectionState> = {}): ElectionState {
+  return makeState({
+    participants: [makeParticipant('me', { role: 'teller' })],
+    isTeller: true,
     ...overrides,
   });
 }

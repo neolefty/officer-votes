@@ -1,6 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { selectView, type ViewToggles } from './selectView';
-import { makeOfficerResult, makeParticipant, makeRound, makeState } from '../test/fixtures';
+import {
+  makeCloseVotingResult,
+  makeOfficerResult,
+  makeParticipant,
+  makeRound,
+  makeState,
+  makeTellerState,
+} from '../test/fixtures';
 
 const LATEST: ViewToggles = { showLog: false, showLobby: false, changing: false };
 
@@ -128,6 +135,50 @@ describe('selectView', () => {
     it('does not show the closing-time banner', () => {
       const view = selectView(makeState({ pendingRound: closedRound }), LATEST);
       expect(view.showClosingTimeBanner).toBe(false);
+    });
+  });
+
+  describe('while a closed round awaits sharing', () => {
+    const pendingResult = makeCloseVotingResult();
+    const tellerState = makeTellerState({ pendingRound: closedRound, pendingResult });
+
+    it('shows a teller the review with the full tally', () => {
+      expect(selectView(tellerState, LATEST).main).toEqual({
+        kind: 'teller_review',
+        round: closedRound,
+        results: pendingResult,
+      });
+    });
+
+    it('prefers the review over an earlier result', () => {
+      const view = selectView({ ...tellerState, result: revealedResult }, LATEST);
+      expect(view.main.kind).toBe('teller_review');
+    });
+
+    it('keeps the teller controls (Cancel Round) below the review', () => {
+      expect(selectView(tellerState, LATEST).showTellerControls).toBe(true);
+    });
+
+    it('shows a voter in the same round the preparing-results view', () => {
+      const view = selectView(makeState({ pendingRound: closedRound }), LATEST);
+      expect(view.main).toEqual({ kind: 'preparing_results', round: closedRound });
+    });
+
+    it('never shows a voter the review, even if a tally were present', () => {
+      const leaked = { ...tellerState, isTeller: false };
+      expect(selectView(leaked, LATEST).main.kind).toBe('preparing_results');
+    });
+
+    it('shows a teller the preparing-results view until the tally arrives', () => {
+      const view = selectView(makeTellerState({ pendingRound: closedRound }), LATEST);
+      expect(view.main.kind).toBe('preparing_results');
+    });
+
+    it('still lets a teller open the log or the participant list', () => {
+      expect(selectView(tellerState, { ...LATEST, showLog: true }).main.kind).toBe('log');
+      expect(selectView(tellerState, { ...LATEST, showLobby: true }).main.kind).toBe(
+        'participants'
+      );
     });
   });
 
