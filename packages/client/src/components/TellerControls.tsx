@@ -13,6 +13,7 @@ interface TellerControlsProps {
 interface RunoffPrefill {
   candidateNames: string[];
   candidateIds: string[];
+  vacancyCount: number;
 }
 
 export default function TellerControls({ state, onAction }: TellerControlsProps) {
@@ -48,10 +49,11 @@ export default function TellerControls({ state, onAction }: TellerControlsProps)
     setCancellingRoundId(null);
   };
 
-  const handleTieRunoff = (tied: { id: string; name: string }[]) => {
+  const handleTieRunoff = (tied: { id: string; name: string }[], seatsContested: number) => {
     setRunoffPrefill({
       candidateIds: tied.map((t) => t.id),
       candidateNames: tied.map((t) => t.name),
+      vacancyCount: seatsContested,
     });
     setShowStartModal(true);
   };

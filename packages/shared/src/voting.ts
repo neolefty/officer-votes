@@ -56,6 +56,20 @@ export function getTopCandidates(tallies: VoteTally[]): VoteTally[] {
 }
 
 /**
+ * How many vacancies a by-election round is filling. A re-vote among names
+ * tied for the last vacancy (or vacancies) fills only the vacancies still
+ * open, which is stored on the round when it starts; rounds without one
+ * (first rounds, and rounds created before the column existed) fill all of
+ * the election's vacancies.
+ */
+export function getRoundVacancyCount(
+  roundVacancyCount: number | null,
+  electionVacancyCount: number | null
+): number {
+  return roundVacancyCount ?? electionVacancyCount ?? 1;
+}
+
+/**
  * Outcome of a by-election round.
  *
  * - `decisive`: clean win, `winners.length === vacancyCount`.

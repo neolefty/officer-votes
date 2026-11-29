@@ -7,6 +7,8 @@ interface RunoffContext {
   candidateNames: string[];
   /** Candidate IDs to send to the server. */
   candidateIds: string[];
+  /** Vacancies still open, which this re-vote fills. */
+  vacancyCount: number;
 }
 
 interface StartRoundModalProps {
@@ -64,6 +66,7 @@ export default function StartRoundModal({
       office: office.trim(),
       description: description.trim() || undefined,
       eligibleCandidateIds: runoff?.candidateIds,
+      vacancyCount: runoff?.vacancyCount,
     });
   };
 
@@ -106,6 +109,9 @@ export default function StartRoundModal({
               <div className="bg-amber-50 text-amber-800 rounded-lg p-3 text-sm">
                 <span className="font-medium">Restricted to:</span>{' '}
                 {runoff.candidateNames.join(', ')}
+                <br />
+                <span className="font-medium">Filling:</span>{' '}
+                {runoff.vacancyCount} vacanc{runoff.vacancyCount === 1 ? 'y' : 'ies'}
               </div>
             )}
             <div>

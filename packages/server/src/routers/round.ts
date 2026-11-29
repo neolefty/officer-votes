@@ -13,6 +13,7 @@ import {
   CloseVotingSchema,
   SetRoundClosesAtSchema,
   selectWinners,
+  getRoundVacancyCount,
 } from '@officer-election/shared';
 import type { CloseVotingResult } from '@officer-election/shared';
 import { sseManager } from '../sse.js';
@@ -193,6 +194,14 @@ export const roundRouter = router({
         eligibleCandidateIds = input.eligibleCandidateIds;
       }
 
+      if (input.vacancyCount !== undefined && electionType !== 'by_election') {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'A vacancy count is only valid for by-elections',
+        });
+      }
+      const vacancyCount = input.vacancyCount ?? null;
+
       const roundId = nanoid();
       const now = new Date();
 
@@ -203,6 +212,7 @@ export const roundRouter = router({
         description: input.description || null,
         electionType,
         eligibleCandidateIds: eligibleCandidateIds ? JSON.stringify(eligibleCandidateIds) : null,
+        vacancyCount,
         status: 'voting',
         createdAt: now,
       });
@@ -213,6 +223,7 @@ export const roundRouter = router({
         description: input.description || null,
         electionType,
         eligibleCandidateIds,
+        vacancyCount,
         status: 'voting' as const,
         disclosureLevel: null,
         closesAt: null,
@@ -502,7 +513,7 @@ export const roundRouter = router({
         });
         const nameById = new Map(candidateRows.map((c) => [c.id, c.name]));
         const tallies = buildTallies(voteCounts, nameById);
-        const vacancyCount = ctx.election.vacancyCount ?? 1;
+        const vacancyCount = getRoundVacancyCount(round.vacancyCount, ctx.election.vacancyCount);
         const selection = selectWinners(tallies, vacancyCount);
         return {
           electionType: 'by_election',

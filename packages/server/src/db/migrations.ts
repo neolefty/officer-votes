@@ -136,6 +136,14 @@ export async function runMigrations(
     // Column already exists, ignore
   }
 
+  // By-election re-votes: vacancies the round fills. NULL (existing rows) =
+  // the election's vacancy_count, i.e. today's behaviour.
+  try {
+    await db.run(sql`ALTER TABLE rounds ADD COLUMN vacancy_count INTEGER`);
+  } catch {
+    // Column already exists, ignore
+  }
+
   // Round closing time (soft deadline; locks changes, voting stays open)
   try {
     await db.run(sql`ALTER TABLE rounds ADD COLUMN closes_at INTEGER`);

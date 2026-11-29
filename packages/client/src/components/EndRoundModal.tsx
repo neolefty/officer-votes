@@ -11,8 +11,9 @@ interface EndRoundModalProps {
   onClose: () => void;
   onSuccess: () => void;
   /** Called after disclosure when the by-election outcome was a tie, so the
-   *  parent can open StartRoundModal pre-filled for the runoff. */
-  onTieRunoff?: (tied: { id: string; name: string }[]) => void;
+   *  parent can open StartRoundModal pre-filled for the runoff, which fills
+   *  only the `seatsContested` vacancies still open. */
+  onTieRunoff?: (tied: { id: string; name: string }[], seatsContested: number) => void;
 }
 
 export default function EndRoundModal({ state, onClose, onSuccess, onTieRunoff }: EndRoundModalProps) {
@@ -50,7 +51,8 @@ export default function EndRoundModal({ state, onClose, onSuccess, onTieRunoff }
           votingResults.selection.tiedCandidates.map((t) => ({
             id: t.candidateId!,
             name: t.candidateName ?? 'Unknown',
-          }))
+          })),
+          votingResults.selection.seatsContested
         );
       }
       onSuccess();
