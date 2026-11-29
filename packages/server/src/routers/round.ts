@@ -535,7 +535,7 @@ export const roundRouter = router({
         }
       }
 
-      await db
+      const updated = await db
         .update(schema.rounds)
         .set({
           status: 'revealed',
@@ -544,6 +544,16 @@ export const roundRouter = router({
         // Conditional on `closed` so a concurrent share by another teller
         // can't overwrite the disclosure level already revealed.
         .where(and(eq(schema.rounds.id, input.roundId), eq(schema.rounds.status, 'closed')));
+      // rows-affected is `.changes` on better-sqlite3 but `.rowsAffected` on libsql
+      const affected = updated as { changes?: number; rowsAffected?: number };
+
+      // Lost a race: another teller shared (their level stands, so don't
+      // broadcast this one) or cancelled the round meanwhile.
+      if ((affected.changes ?? affected.rowsAffected ?? 0) === 0) {
+        const now = await db.query.rounds.findFirst({ where: eq(schema.rounds.id, input.roundId) });
+        if (now?.status === 'revealed') return { success: true };
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Round not found or voting not closed yet' });
+      }
 
       // Broadcast to all participants
       const state = await getElectionState(ctx.election, ctx.participant);
@@ -570,10 +580,21 @@ export const roundRouter = router({
         throw new TRPCError({ code: 'NOT_FOUND', message: 'Round not found or already completed' });
       }
 
-      await db
+      // Conditional on the status still being in progress, so a share by
+      // another teller that lands first isn't overwritten and its votes deleted.
+      const cancelled = await db
         .update(schema.rounds)
         .set({ status: 'cancelled' })
-        .where(eq(schema.rounds.id, input.roundId));
+        .where(
+          and(
+            eq(schema.rounds.id, input.roundId),
+            inArray(schema.rounds.status, ['voting', 'closed'])
+          )
+        );
+      const cancelledRows = cancelled as { changes?: number; rowsAffected?: number };
+      if ((cancelledRows.changes ?? cancelledRows.rowsAffected ?? 0) === 0) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Round not found or already completed' });
+      }
 
       // Delete votes for this round
       await db.delete(schema.votes).where(eq(schema.votes.roundId, input.roundId));
