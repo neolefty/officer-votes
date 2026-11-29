@@ -98,18 +98,22 @@ export default function Election() {
   return (
     <div className="min-h-screen pb-20">
       <header className="bg-white shadow-sm sticky top-0 z-10">
-        <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between">
-          <div>
-            <h1 className="font-semibold text-lg">{state.election.name}</h1>
-            <p className="text-sm text-gray-500">Code: {state.election.code}</p>
+        <div className="max-w-2xl mx-auto px-4 py-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+          <div className="min-w-0 text-center sm:text-left">
+            <h1 className="font-semibold text-lg truncate">{state.election.name}</h1>
+            {me && (
+              <p className="text-sm text-gray-500 truncate">
+                Joined as <span className="font-medium text-gray-700">{me.name}</span>
+              </p>
+            )}
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2 sm:shrink-0">
             <button
               onClick={() => {
                 setShowLobby(false);
                 setShowLog(false);
               }}
-              className={`px-4 py-3 sm:px-3 sm:py-1.5 text-sm rounded-lg transition ${
+              className={`flex-1 sm:flex-none px-3 py-2.5 sm:py-1.5 text-sm rounded-lg transition ${
                 !showLobby && !showLog ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 hover:bg-gray-200'
               }`}
             >
@@ -120,7 +124,7 @@ export default function Election() {
                 setShowLobby(!showLobby);
                 setShowLog(false);
               }}
-              className={`px-4 py-3 sm:px-3 sm:py-1.5 text-sm rounded-lg transition ${
+              className={`flex-1 sm:flex-none px-3 py-2.5 sm:py-1.5 text-sm rounded-lg transition ${
                 showLobby ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 hover:bg-gray-200'
               }`}
             >
@@ -131,7 +135,7 @@ export default function Election() {
                 setShowLog(!showLog);
                 setShowLobby(false);
               }}
-              className={`px-4 py-3 sm:px-3 sm:py-1.5 text-sm rounded-lg transition ${
+              className={`flex-1 sm:flex-none px-3 py-2.5 sm:py-1.5 text-sm rounded-lg transition ${
                 showLog ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 hover:bg-gray-200'
               }`}
             >
@@ -155,7 +159,7 @@ export default function Election() {
         ) : showLobby ? (
           <Lobby state={state} isTeller={state.isTeller} onAction={() => refetch()} />
         ) : amDisqualified ? (
-          <DisqualifiedNotice />
+          <DisqualifiedNotice name={me?.name ?? ''} />
         ) : state.currentRound ? (
           state.hasVoted ? (
             changing ? (
@@ -202,17 +206,19 @@ export default function Election() {
   );
 }
 
-function DisqualifiedNotice() {
+function DisqualifiedNotice({ name }: { name: string }) {
   return (
     <div className="text-center py-12">
-      <div className="bg-red-50 rounded-xl p-6 max-w-md mx-auto">
-        <h2 className="text-lg font-semibold text-red-700 mb-2">
-          You have been disqualified
+      <div className="bg-gray-50 rounded-xl p-6 max-w-md mx-auto">
+        <h2 className="text-lg font-semibold text-gray-800 mb-2">
+          You&apos;re not on the voting list right now
         </h2>
         <p className="text-gray-600">
-          A teller has disqualified you from voting in this election. If you
-          believe this is a mistake, please contact a teller — they can
-          reinstate you.
+          A teller has set this entry,{' '}
+          <span className="font-medium text-gray-800">{name}</span>, aside. That
+          may happen if someone joins twice or if the teller doesn&apos;t recognize a name. If you should be
+          voting here, please speak with a teller — they can restore you right
+          away.
         </p>
       </div>
     </div>

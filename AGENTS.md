@@ -52,9 +52,10 @@ of Bahá'í elections: people are elected to serve; nobody competes or "wins".
 | name(s); "Eligible Members" for the by-election list | candidate(s), roster |
 | vacancy | seat |
 | tied / tie | "vs.", cutoff |
+| set aside / restore (a participant entry; neutral colors, never red) | disqualify, reinstate |
 
 Never "race" or "contest". Keep teller, ballot, abstain, round, majority, tie. Code identifiers
-(`candidate`, `runoff`, `selectWinners`, `top_no_count`, `eligibleCandidateIds`, …) keep their
+(`candidate`, `runoff`, `selectWinners`, `top_no_count`, `eligibleCandidateIds`, `disqualifiedAt`, …) keep their
 internal names.
 
 ## Data model (`packages/server/src/db/schema.ts`)
