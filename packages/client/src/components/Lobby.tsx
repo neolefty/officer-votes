@@ -276,7 +276,7 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
         <div className="bg-gray-50 rounded-xl p-4 mt-6">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h3 className="font-medium">Body Size</h3>
+              <h3 className="font-medium">Number of Members</h3>
               <p className="text-sm text-gray-500">
                 {state.election.bodySize
                   ? `${state.election.bodySize} members (majority = ${Math.floor(state.election.bodySize / 2) + 1})`

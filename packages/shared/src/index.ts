@@ -19,6 +19,7 @@ export * from './constants.js';
 export {
   countVotes,
   buildTallies,
+  compareTallies,
   hasMajority,
   getMajorityThreshold,
   getTopCandidates,
