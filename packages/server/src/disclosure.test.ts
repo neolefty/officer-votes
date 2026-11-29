@@ -64,6 +64,28 @@ async function byElectionScenario(): Promise<Scenario> {
   };
 }
 
+// By-election re-vote: 3 vacancies, this round fills the 1 still open among
+// X, Y, Z. X 3 elected; Y 2 and Z 1 not (counted against the election's 3
+// vacancies, all three would be surfaced); one abstention.
+async function byElectionReVoteScenario(): Promise<Scenario> {
+  const s = await seed({
+    voters: 7,
+    electionType: 'by_election',
+    vacancyCount: 3,
+    candidates: [{ name: 'X' }, { name: 'Y' }, { name: 'Z' }, { name: 'W' }],
+    eligibleCandidateNames: ['X', 'Y', 'Z'],
+    roundVacancyCount: 1,
+  });
+  const [x, y, z] = s.candidates.map((c) => c.id);
+  await cast(s, [x, x, x, y, y, z, null]);
+  return {
+    s,
+    topIds: [x],
+    hiddenIds: [y, z],
+    fullTally: new Map([[x, 3], [y, 2], [z, 1], [null, 1]]),
+  };
+}
+
 /** Close and reveal at `level`, returning the round_ended broadcast result. */
 async function reveal(sc: Scenario, level: DisclosureLevel) {
   const teller = sc.s.callerFor(sc.s.teller);
@@ -96,7 +118,9 @@ function expectRedacted(sc: Scenario, level: DisclosureLevel, result: RoundResul
   expect(findKeyPaths(result, 'participantId')).toEqual([]);
   expect(result.totalVotes).toBe(sc.s.voters.length);
 
-  const ids = JSON.stringify(result);
+  // The round's own metadata is excluded: a re-vote's eligibleCandidateIds
+  // lists every name on that ballot, which voters already see.
+  const ids = JSON.stringify({ ...result, round: null });
   if (level === 'all') {
     // Positive control: the full tally is disclosed.
     expect(talliesById(result)).toEqual(sc.fullTally);
@@ -143,6 +167,7 @@ function expectRedacted(sc: Scenario, level: DisclosureLevel, result: RoundResul
 describe.each([
   ['officer', officerScenario],
   ['by-election', byElectionScenario],
+  ['by-election re-vote', byElectionReVoteScenario],
 ] as const)('disclosure redaction (%s)', (_label, makeScenario) => {
   describe.each(LEVELS)('level %s', (level) => {
     it('latest result, round log and round_ended broadcast reveal only what the level permits', async () => {

@@ -32,6 +32,8 @@ export interface SeedOptions {
   startRound?: boolean;
   /** Restrict the round to these roster names (by-election runoffs). */
   eligibleCandidateNames?: string[];
+  /** Vacancies the started round fills (by-election re-votes); default null. */
+  roundVacancyCount?: number;
 }
 
 export interface Seeded {
@@ -53,6 +55,7 @@ export async function seed(opts: SeedOptions = {}): Promise<Seeded> {
     candidates: candidateSpecs = [],
     startRound = true,
     eligibleCandidateNames,
+    roundVacancyCount,
   } = opts;
 
   const now = new Date();
@@ -123,6 +126,7 @@ export async function seed(opts: SeedOptions = {}): Promise<Seeded> {
       office: 'Chair',
       electionType,
       eligibleCandidateIds: eligibleIds ? JSON.stringify(eligibleIds) : null,
+      vacancyCount: roundVacancyCount ?? null,
       status: 'voting',
       createdAt: now,
     });
