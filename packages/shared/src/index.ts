@@ -24,5 +24,6 @@ export {
   getMajorityThreshold,
   getTopCandidates,
   selectWinners,
+  getRoundVacancyCount,
 } from './voting.js';
 export type { WinnerSelection } from './voting.js';

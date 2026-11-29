@@ -36,6 +36,9 @@ export const rounds = sqliteTable('rounds', {
   electionType: text('election_type', { enum: ['officer', 'by_election'] }).notNull().default('officer'),
   // JSON-encoded string[] of candidate IDs eligible for this round (e.g. runoff). null = full active roster.
   eligibleCandidateIds: text('eligible_candidate_ids'),
+  // By-elections: vacancies this round fills (a re-vote fills only those still
+  // open). null = the election's vacancyCount (first rounds, pre-column rows).
+  vacancyCount: integer('vacancy_count'),
   status: text('status', { enum: ['voting', 'closed', 'revealed', 'cancelled'] }).notNull(),
   disclosureLevel: text('disclosure_level', { enum: ['top', 'top_no_count', 'all', 'none'] }),
   // unix ms; teller-set soft deadline. Once passed, vote changes/withdrawals

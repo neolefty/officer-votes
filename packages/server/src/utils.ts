@@ -8,6 +8,7 @@ import {
   getTopCandidates,
   hasMajority,
   selectWinners,
+  getRoundVacancyCount,
 } from '@officer-election/shared';
 import type {
   Candidate,
@@ -177,7 +178,7 @@ export async function getCloseVotingResult(
     });
     const nameById = new Map(candidateRows.map((c) => [c.id, c.name]));
     const tallies = buildTallies(voteCounts, nameById);
-    const vacancyCount = election.vacancyCount ?? 1;
+    const vacancyCount = getRoundVacancyCount(round.vacancyCount, election.vacancyCount);
     return {
       electionType: 'by_election',
       tallies,
@@ -226,7 +227,7 @@ async function getRoundResult(
     });
     const nameById = new Map(candidateRows.map((c) => [c.id, c.name]));
     let tallies = buildTallies(voteCounts, nameById);
-    const vacancyCount = election.vacancyCount ?? 1;
+    const vacancyCount = getRoundVacancyCount(round.vacancyCount, election.vacancyCount);
     let selection: WinnerSelection | null = selectWinners(tallies, vacancyCount);
 
     // Disclosure filtering (same for every viewer, tellers included): `none`
@@ -335,6 +336,7 @@ function formatRound(round: typeof schema.rounds.$inferSelect) {
     eligibleCandidateIds: round.eligibleCandidateIds
       ? (JSON.parse(round.eligibleCandidateIds) as string[])
       : null,
+    vacancyCount: round.vacancyCount,
     status: round.status,
     disclosureLevel: round.disclosureLevel,
     closesAt: round.closesAt,

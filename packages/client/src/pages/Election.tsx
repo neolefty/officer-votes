@@ -9,6 +9,7 @@ import VotingRound from '../components/VotingRound';
 import RoundResults from '../components/RoundResults';
 import TellerControls from '../components/TellerControls';
 import TellerReview from '../components/TellerReview';
+import type { RunoffRequest } from '../components/TellerReview';
 import ElectionLog from '../components/ElectionLog';
 import ClosingTimeBanner from '../components/ClosingTimeBanner';
 import { useClosingTime } from '../hooks/useClosingTime';
@@ -20,7 +21,7 @@ export default function Election() {
   const [showLog, setShowLog] = useState(false);
   const [showLobby, setShowLobby] = useState(false);
   const [changing, setChanging] = useState(false);
-  const [runoffRequest, setRunoffRequest] = useState<{ id: string; name: string }[] | null>(null);
+  const [runoffRequest, setRunoffRequest] = useState<RunoffRequest | null>(null);
   const clearRunoffRequest = useCallback(() => setRunoffRequest(null), []);
 
   const hasToken = !!getToken();

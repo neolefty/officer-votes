@@ -48,6 +48,8 @@ export interface Round {
   description: string | null;
   electionType: ElectionType;
   eligibleCandidateIds: string[] | null;
+  // By-elections: vacancies this round fills; null = the election's vacancyCount.
+  vacancyCount: number | null;
   status: RoundStatus;
   disclosureLevel: DisclosureLevel | null;
   // unix ms; teller-set soft deadline. Past it, changes lock but first-time

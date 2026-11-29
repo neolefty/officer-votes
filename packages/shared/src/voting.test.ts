@@ -7,6 +7,7 @@ import {
   getMajorityThreshold,
   getTopCandidates,
   selectWinners,
+  getRoundVacancyCount,
 } from './voting.js';
 
 describe('countVotes', () => {
@@ -297,6 +298,81 @@ describe('selectWinners', () => {
         tiedCandidates: [tally('a', 3), tally('b', 3), tally('c', 3)],
         seatsContested: 2,
       });
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// getRoundVacancyCount + re-vote selection
+// ---------------------------------------------------------------------------
+
+describe('getRoundVacancyCount', () => {
+  it('uses the round’s own count when it has one (a re-vote)', () => {
+    expect(getRoundVacancyCount(1, 3)).toBe(1);
+    expect(getRoundVacancyCount(2, 3)).toBe(2);
+  });
+
+  it('falls back to the election’s count for rounds without one', () => {
+    expect(getRoundVacancyCount(null, 3)).toBe(3);
+  });
+
+  it('defaults to 1 when neither is set', () => {
+    expect(getRoundVacancyCount(null, null)).toBe(1);
+  });
+});
+
+describe('selectWinners for a re-vote (count = vacancies still open)', () => {
+  const tally = (id: string, count: number) => ({
+    candidateId: id,
+    candidateName: id.toUpperCase(),
+    count,
+  });
+  const abstain = (count: number) => ({ candidateId: null, candidateName: null, count });
+
+  it('elects only the name with more votes for the one open vacancy', () => {
+    // 3 vacancies; round 1 elected two and left C and D tied for the third.
+    const tallies = [tally('c', 3), tally('d', 2)];
+    expect(selectWinners(tallies, getRoundVacancyCount(1, 3))).toEqual({
+      outcome: 'decisive',
+      winners: [tally('c', 3)],
+    });
+    // The bug: counting against the election's 3 vacancies elects both.
+    expect(selectWinners(tallies, 3)).toEqual({
+      outcome: 'decisive',
+      winners: [tally('c', 3), tally('d', 2)],
+    });
+  });
+
+  it('a re-vote that ties again contests the same vacancy', () => {
+    expect(selectWinners([tally('c', 2), tally('d', 2)], 1)).toEqual({
+      outcome: 'tie',
+      decisiveWinners: [],
+      tiedCandidates: [tally('c', 2), tally('d', 2)],
+      seatsContested: 1,
+    });
+  });
+
+  it('two open vacancies: one elected outright, the other tied again', () => {
+    const result = selectWinners([tally('c', 4), tally('d', 2), tally('e', 2)], 2);
+    expect(result).toEqual({
+      outcome: 'tie',
+      decisiveWinners: [tally('c', 4)],
+      tiedCandidates: [tally('d', 2), tally('e', 2)],
+      seatsContested: 1,
+    });
+  });
+
+  it('a name with zero votes is not elected', () => {
+    expect(selectWinners([tally('c', 5), tally('d', 0)], 1)).toEqual({
+      outcome: 'decisive',
+      winners: [tally('c', 5)],
+    });
+  });
+
+  it('abstentions do not take or block the open vacancy', () => {
+    expect(selectWinners([abstain(6), tally('c', 2), tally('d', 1)], 1)).toEqual({
+      outcome: 'decisive',
+      winners: [tally('c', 2)],
     });
   });
 });

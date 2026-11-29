@@ -2,6 +2,13 @@ import { useState } from 'react';
 import { trpc } from '../trpc';
 import type { CloseVotingResult, DisclosureLevel, Round } from '@officer-election/shared';
 
+/** A by-election tie handed on for a re-vote: those tied, and how many of the
+ *  vacancies are still open (the tie's `seatsContested`), which the re-vote fills. */
+export interface RunoffRequest {
+  tied: { id: string; name: string }[];
+  vacancyCount: number;
+}
+
 interface TellerReviewProps {
   round: Round;
   results: CloseVotingResult;
@@ -9,7 +16,7 @@ interface TellerReviewProps {
   onAction: () => void;
   /** Called when this teller shared a by-election tie, so the parent can open
    *  the start-round dialog pre-filled for the re-vote. */
-  onTieRunoff: (tied: { id: string; name: string }[]) => void;
+  onTieRunoff: (request: RunoffRequest) => void;
 }
 
 // Default disclosure: officer = clean announce when majority; by-election = top with counts.
@@ -35,12 +42,13 @@ export default function TellerReview({ round, results, onAction, onTieRunoff }: 
   const endMutation = trpc.round.end.useMutation({
     onSuccess: () => {
       if (results.electionType === 'by_election' && results.selection.outcome === 'tie') {
-        onTieRunoff(
-          results.selection.tiedCandidates.map((t) => ({
+        onTieRunoff({
+          tied: results.selection.tiedCandidates.map((t) => ({
             id: t.candidateId!,
             name: t.candidateName ?? 'Unknown',
-          }))
-        );
+          })),
+          vacancyCount: results.selection.seatsContested,
+        });
       }
       onAction();
     },

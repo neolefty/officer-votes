@@ -4,19 +4,21 @@ import type { ElectionState } from '@officer-election/shared';
 import StartRoundModal from './StartRoundModal';
 import EndRoundModal from './EndRoundModal';
 import ConfirmDialog from './ConfirmDialog';
+import type { RunoffRequest } from './TellerReview';
 
 interface TellerControlsProps {
   state: ElectionState;
   onAction: () => void;
   /** Those tied in a by-election round this teller just shared; opens the
    *  start-round dialog pre-filled for the re-vote. */
-  runoffRequest: { id: string; name: string }[] | null;
+  runoffRequest: RunoffRequest | null;
   onRunoffHandled: () => void;
 }
 
 interface RunoffPrefill {
   candidateNames: string[];
   candidateIds: string[];
+  vacancyCount: number;
 }
 
 export default function TellerControls({
@@ -63,8 +65,9 @@ export default function TellerControls({
   useEffect(() => {
     if (!runoffRequest) return;
     setRunoffPrefill({
-      candidateIds: runoffRequest.map((t) => t.id),
-      candidateNames: runoffRequest.map((t) => t.name),
+      candidateIds: runoffRequest.tied.map((t) => t.id),
+      candidateNames: runoffRequest.tied.map((t) => t.name),
+      vacancyCount: runoffRequest.vacancyCount,
     });
     setShowStartModal(true);
     onRunoffHandled();

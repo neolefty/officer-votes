@@ -48,6 +48,7 @@ export function makeRound(overrides: Partial<Round> = {}): Round {
     description: null,
     electionType: 'officer',
     eligibleCandidateIds: null,
+    vacancyCount: null,
     status: 'voting',
     disclosureLevel: null,
     closesAt: null,

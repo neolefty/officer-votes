@@ -32,6 +32,9 @@ export const StartRoundSchema = z.object({
   office: z.string().min(1).max(100),
   description: z.string().max(500).optional(),
   eligibleCandidateIds: z.array(z.string()).optional(),
+  // By-elections only: vacancies this round fills (a re-vote's remaining
+  // vacancies). Omitted = all of the election's vacancies.
+  vacancyCount: z.number().int().min(1).max(20).optional(),
 });
 
 export const VoteSchema = z.object({
