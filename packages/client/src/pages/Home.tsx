@@ -189,7 +189,7 @@ export default function Home() {
               <span className="text-sm">
                 <span className="block font-medium">Allow abstaining</span>
                 <span className="block text-gray-500">
-                  Adds an Abstain choice to each ballot. Without it, anyone who prefers not to choose can simply not submit a ballot.
+                  Adds an Abstain choice to each ballot. Without it, a member who prefers not to vote simply doesn&apos;t submit a ballot.
                 </span>
               </span>
             </label>
