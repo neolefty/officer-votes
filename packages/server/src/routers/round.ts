@@ -71,12 +71,6 @@ function requireNotLocked(round: { closesAt: number | null }): void {
   }
 }
 
-// Disqualified voters may not cast, change, or retract a ballot. Re-reads the
-// participant row rather than trusting ctx (which was loaded at request start)
-// so a just-landed disqualification is seen — this is the loser-of-the-race
-// resolver for DQ vs vote: disqualifyVoter sets disqualifiedAt before deleting
-// the ballot, so a racing mutation is either rejected here or its ballot is
-// swept up by the delete.
 // A ballot without a name is an abstention, which the election must have
 // opted into. A voter who prefers not to choose simply doesn't cast a ballot.
 function requireAbstainAllowed(election: { allowAbstain: boolean }): void {
@@ -88,6 +82,12 @@ function requireAbstainAllowed(election: { allowAbstain: boolean }): void {
   }
 }
 
+// Disqualified voters may not cast, change, or retract a ballot. Re-reads the
+// participant row rather than trusting ctx (which was loaded at request start)
+// so a just-landed disqualification is seen — this is the loser-of-the-race
+// resolver for DQ vs vote: disqualifyVoter sets disqualifiedAt before deleting
+// the ballot, so a racing mutation is either rejected here or its ballot is
+// swept up by the delete.
 async function requireNotDisqualified(participantId: string): Promise<void> {
   const participant = await db.query.participants.findFirst({
     where: eq(schema.participants.id, participantId),
