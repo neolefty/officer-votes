@@ -45,6 +45,37 @@ export function getMajorityThreshold(majorityBase: number): number {
 }
 
 /**
+ * Majority standing of an officer round. This is the single place the rule
+ * lives; the teller's review at close, the `top_no_count` check at reveal and
+ * every displayed result go through it.
+ *
+ * - Base = `bodySize` if set, else total votes cast (abstentions included).
+ * - `topCount` is the highest count for a name. Abstentions never count toward
+ *   a majority, however many there are.
+ *
+ * `bodySize` is the election's current value: correcting it recounts every
+ * round, past ones included (see BODY_SIZE_HISTORY_DESIGN.md).
+ */
+export function getOfficerMajority(
+  voteCounts: ReadonlyMap<string | null, number>,
+  bodySize: number | null | undefined
+): { majorityBase: number; topCount: number; hasMajority: boolean; majorityThreshold: number } {
+  let totalVotes = 0;
+  let topCount = 0;
+  for (const [candidateId, count] of voteCounts) {
+    totalVotes += count;
+    if (candidateId !== null && count > topCount) topCount = count;
+  }
+  const majorityBase = bodySize || totalVotes;
+  return {
+    majorityBase,
+    topCount,
+    hasMajority: hasMajority(topCount, majorityBase),
+    majorityThreshold: getMajorityThreshold(majorityBase),
+  };
+}
+
+/**
  * Filter tallies to candidates tied for the top count, excluding abstentions.
  * Officer-mode helper.
  */

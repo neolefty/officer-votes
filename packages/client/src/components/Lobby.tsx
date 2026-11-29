@@ -266,6 +266,10 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
                   ? `${state.election.bodySize} members (majority = ${Math.floor(state.election.bodySize / 2) + 1})`
                   : 'Not set (majority based on votes cast)'}
               </p>
+              <p className="text-xs text-gray-500 mt-1">
+                Changing this recounts every round in this election, including rounds already
+                announced.
+              </p>
             </div>
             {editingBodySize ? (
               <form

@@ -16,7 +16,7 @@ import {
 } from '@officer-election/shared';
 import type { CloseVotingResult } from '@officer-election/shared';
 import { sseManager } from '../sse.js';
-import { getElectionState, countVotes, buildTallies, hasMajority, getMajorityThreshold } from '../utils.js';
+import { getElectionState, countVotes, buildTallies, getOfficerMajority } from '../utils.js';
 
 // Validate that candidateId is a legal choice for this round. Pool depends on
 // round.electionType: by_election => candidates roster (+ per-round eligibility),
@@ -519,19 +519,14 @@ export const roundRouter = router({
       const nameById = new Map(participants.map((p) => [p.id, p.name]));
       const tallies = buildTallies(voteCounts, nameById);
 
-      // Calculate majority info (excluding abstentions - they can't "win")
-      const majorityBase = ctx.election.bodySize || votes.length;
-      const majorityThreshold = getMajorityThreshold(majorityBase);
-      const actualVotes = tallies.filter((t) => t.candidateId !== null);
-      const topCount = actualVotes[0]?.count || 0;
-      const hasWon = hasMajority(topCount, majorityBase);
+      const majority = getOfficerMajority(voteCounts, ctx.election.bodySize);
 
       return {
         electionType: 'officer',
         tallies,
         totalVotes: votes.length,
-        majorityThreshold,
-        hasMajority: hasWon,
+        majorityThreshold: majority.majorityThreshold,
+        hasMajority: majority.hasMajority,
         bodySize: ctx.election.bodySize,
       };
     }),
@@ -557,11 +552,12 @@ export const roundRouter = router({
           where: eq(schema.votes.roundId, input.roundId),
         });
 
-        const voteCounts = countVotes(votes);
-        const majorityBase = ctx.election.bodySize || votes.length;
-        const topCount = Math.max(...voteCounts.values(), 0);
+        const { hasMajority, majorityBase } = getOfficerMajority(
+          countVotes(votes),
+          ctx.election.bodySize
+        );
 
-        if (!hasMajority(topCount, majorityBase)) {
+        if (!hasMajority) {
           const baseDesc = ctx.election.bodySize
             ? `${ctx.election.bodySize}-member body`
             : `${votes.length} votes cast`;

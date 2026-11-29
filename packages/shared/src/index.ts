@@ -21,6 +21,7 @@ export {
   buildTallies,
   hasMajority,
   getMajorityThreshold,
+  getOfficerMajority,
   getTopCandidates,
   selectWinners,
 } from './voting.js';

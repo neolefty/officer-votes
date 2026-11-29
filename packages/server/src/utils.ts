@@ -3,9 +3,8 @@ import { db, schema } from './db/index.js';
 import {
   buildTallies,
   countVotes,
-  getMajorityThreshold,
+  getOfficerMajority,
   getTopCandidates,
-  hasMajority,
   selectWinners,
 } from '@officer-election/shared';
 import type {
@@ -18,7 +17,7 @@ import type {
   WinnerSelection,
 } from '@officer-election/shared';
 
-export { buildTallies, countVotes, getMajorityThreshold, getTopCandidates, hasMajority };
+export { buildTallies, countVotes, getOfficerMajority, getTopCandidates };
 
 export async function getElectionState(
   election: typeof schema.elections.$inferSelect,
@@ -206,13 +205,9 @@ async function getRoundResult(
   const nameById = new Map(participants.map((p) => [p.id, p.name]));
   let tallies: VoteTally[] = buildTallies(voteCounts, nameById);
 
-  // Calculate majority based on bodySize if set, otherwise totalVotes
-  // Use top non-abstention vote count for majority check (abstentions can't "win")
-  const majorityBase = election.bodySize ?? votes.length;
-  const actualVotes = tallies.filter((t) => t.candidateId !== null);
-  const topCount = actualVotes[0]?.count ?? 0;
-  const hasWinnerMajority = hasMajority(topCount, majorityBase);
-  const threshold = getMajorityThreshold(majorityBase);
+  // Counted against the election's current body size, so a corrected body
+  // size recounts this round too.
+  const majority = getOfficerMajority(voteCounts, election.bodySize);
 
   // Apply disclosure level - only show top candidates
   if (round.disclosureLevel === 'top' || round.disclosureLevel === 'top_no_count') {
@@ -224,8 +219,8 @@ async function getRoundResult(
     round: formatRound(round),
     tallies,
     totalVotes: votes.length,
-    hasMajority: hasWinnerMajority,
-    majorityThreshold: threshold,
+    hasMajority: majority.hasMajority,
+    majorityThreshold: majority.majorityThreshold,
   };
 }
 
