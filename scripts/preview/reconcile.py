@@ -50,9 +50,27 @@ class Config:
         # Hostname per PR; {project} and {pr} are substituted. Keep it to one
         # label left of a shared wildcard so a single DNS record covers every
         # project, e.g. "{project}-pr-{pr}.preview.beechersoftware.com".
-        self.host_template: str = raw["host_template"]
-        if "{pr}" not in self.host_template:
-            raise ValueError("host_template must contain {pr}")
+        if "host_template" in raw:
+            self.host_template: str = raw["host_template"]
+            # Both placeholders are required: the Caddy snippet dir and the
+            # Caddy instance are shared across projects, so two projects with
+            # the same hostname would make every reload fail.
+            for placeholder in ("{project}", "{pr}"):
+                if placeholder not in self.host_template:
+                    raise ValueError(f"host_template must contain {placeholder}")
+        elif "domain" in raw:
+            # Pre-host_template configs (one domain per project): keep serving
+            # their old hostnames rather than crashing every timer run.
+            # setup-root.sh migrates the file.
+            self.host_template = "pr-{pr}." + raw["domain"]
+            log(f"WARNING: {path} uses deprecated 'domain'; re-run setup-root.sh "
+                f"to migrate it to 'host_template' (serving {self.host_template})")
+        else:
+            raise ValueError(f"{path}: missing host_template")
+        try:
+            self.host_template.format(project=self.project, pr=1)
+        except (KeyError, IndexError, ValueError) as e:
+            raise ValueError(f"host_template {self.host_template!r} is invalid: {e!r}") from e
         self.port_base: int = raw["port_base"]      # e.g. 4000 -> PR 123 gets 4123
         self.internal_port: int = raw["internal_port"]  # container port, e.g. 8080
         self.preview_key: str = raw["preview_key"]  # cookie-gate secret
@@ -259,8 +277,8 @@ def reconcile(cfg: Config) -> None:
 
         log(f"PR #{pr} ({info['branch']}): deploying {sha[:7]}")
         tag = build_image(cfg, pr, sha)
-        ok = bool(tag) and start_container(cfg, pr, sha, tag)
-        if ok:
+        started = bool(tag) and start_container(cfg, pr, sha, tag)
+        if started:
             caddy_changed |= write_caddy_block(cfg, pr)
             state["failed"].pop(str(pr), None)
             upsert_comment(
@@ -273,9 +291,11 @@ def reconcile(cfg: Config) -> None:
             log(f"PR #{pr}: live at {cfg.host(pr)}")
         else:
             state["failed"][str(pr)] = sha
+            what = ("container failed to start (e.g. host port "
+                    f"{cfg.port(pr)} already in use)") if tag else "build failed"
             upsert_comment(
                 cfg, pr,
-                f"**Preview build failed** for `{sha[:7]}`. "
+                f"**Preview {what}** for `{sha[:7]}`. "
                 f"Logs: `journalctl -u pr-preview@{cfg.project}` on the preview host. "
                 f"A new push will retry.",
             )
