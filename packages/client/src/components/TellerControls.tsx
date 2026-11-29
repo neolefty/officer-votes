@@ -3,6 +3,7 @@ import { trpc } from '../trpc';
 import type { ElectionState } from '@officer-election/shared';
 import StartRoundModal from './StartRoundModal';
 import EndRoundModal from './EndRoundModal';
+import ConfirmDialog from './ConfirmDialog';
 
 interface TellerControlsProps {
   state: ElectionState;
@@ -17,6 +18,7 @@ interface RunoffPrefill {
 export default function TellerControls({ state, onAction }: TellerControlsProps) {
   const [showStartModal, setShowStartModal] = useState(false);
   const [showEndModal, setShowEndModal] = useState(false);
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [runoffPrefill, setRunoffPrefill] = useState<RunoffPrefill | null>(null);
 
   const cancelMutation = trpc.round.cancel.useMutation({
@@ -25,8 +27,8 @@ export default function TellerControls({ state, onAction }: TellerControlsProps)
 
   const handleCancel = () => {
     const roundId = state.currentRound?.id || state.pendingRound?.id;
+    setConfirmingCancel(false);
     if (!roundId) return;
-    if (!confirm('Cancel this round? All votes will be discarded.')) return;
     cancelMutation.mutate({ roundId });
   };
 
@@ -54,7 +56,7 @@ export default function TellerControls({ state, onAction }: TellerControlsProps)
             <>
               <button
                 type="button"
-                onClick={handleCancel}
+                onClick={() => setConfirmingCancel(true)}
                 disabled={cancelMutation.isPending}
                 className="flex-1 py-3 px-4 bg-gray-200 text-gray-800 rounded-lg font-medium hover:bg-gray-300 transition disabled:opacity-50"
               >
@@ -79,6 +81,18 @@ export default function TellerControls({ state, onAction }: TellerControlsProps)
           )}
         </div>
       </nav>
+
+      {confirmingCancel && (
+        <ConfirmDialog
+          title="Cancel this round?"
+          confirmLabel="Cancel Round"
+          cancelLabel="Keep Round"
+          onCancel={() => setConfirmingCancel(false)}
+          onConfirm={handleCancel}
+        >
+          All votes will be discarded.
+        </ConfirmDialog>
+      )}
 
       {showStartModal && (
         <StartRoundModal

@@ -183,7 +183,7 @@ export const electionRouter = router({
       if (target.disqualifiedAt !== null) {
         throw new TRPCError({
           code: 'BAD_REQUEST',
-          message: 'Cannot promote a disqualified participant — reinstate them first',
+          message: 'This participant has been set aside — restore them first',
         });
       }
 
@@ -249,13 +249,13 @@ export const electionRouter = router({
       if (target.id === ctx.participant.id) {
         throw new TRPCError({
           code: 'BAD_REQUEST',
-          message: 'You cannot disqualify yourself',
+          message: 'You cannot set yourself aside',
         });
       }
       if (target.role === 'teller') {
         throw new TRPCError({
           code: 'BAD_REQUEST',
-          message: 'Cannot disqualify a teller — they must step down first',
+          message: 'A teller cannot be set aside — they must step down first',
         });
       }
 

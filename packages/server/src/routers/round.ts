@@ -84,7 +84,7 @@ async function requireNotDisqualified(participantId: string): Promise<void> {
   if (!participant || participant.disqualifiedAt !== null) {
     throw new TRPCError({
       code: 'FORBIDDEN',
-      message: 'You have been disqualified from voting in this election',
+      message: 'This entry has been set aside. Please speak with a teller.',
     });
   }
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { trpc } from '../trpc';
 import type { Candidate } from '@officer-election/shared';
+import ConfirmDialog from './ConfirmDialog';
 
 interface CandidateRosterProps {
   candidates: Candidate[];
@@ -19,6 +20,8 @@ export default function CandidateRoster({
   const [editValue, setEditValue] = useState('');
   const [newName, setNewName] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [confirmingAdd, setConfirmingAdd] = useState<string | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
 
   const addMutation = trpc.candidate.add.useMutation({
     onSuccess: () => {
@@ -56,7 +59,10 @@ export default function CandidateRoster({
     e.preventDefault();
     const name = newName.trim();
     if (!name) return;
-    if (votingActive && !confirm(`Add "${name}" while voting is open? Voters will see the new name immediately.`)) return;
+    if (votingActive) {
+      setConfirmingAdd(name);
+      return;
+    }
     addMutation.mutate({ name });
   };
 
@@ -66,13 +72,7 @@ export default function CandidateRoster({
     updateMutation.mutate({ id, name });
   };
 
-  const handleRemove = (c: Candidate) => {
-    const msg = votingActive
-      ? `Remove "${c.name}" while voting is open? Voters will not be able to select them.`
-      : `Remove "${c.name}" from the list?`;
-    if (!confirm(msg)) return;
-    removeMutation.mutate({ id: c.id });
-  };
+  const removing = activeCandidates.find((c) => c.id === removingId);
 
   return (
     <div className="mt-6">
@@ -156,7 +156,7 @@ export default function CandidateRoster({
                       Rename
                     </button>
                     <button
-                      onClick={() => handleRemove(c)}
+                      onClick={() => setRemovingId(c.id)}
                       disabled={removeMutation.isPending}
                       className="text-xs text-red-600 hover:text-red-800 disabled:opacity-50 py-2 px-3 sm:py-0 sm:px-0 bg-red-50 sm:bg-transparent rounded-lg sm:rounded-none"
                     >
@@ -202,6 +202,38 @@ export default function CandidateRoster({
             ))}
           </div>
         </details>
+      )}
+
+      {confirmingAdd !== null && (
+        <ConfirmDialog
+          title={`Add "${confirmingAdd}" while voting is open?`}
+          confirmLabel="Add"
+          onCancel={() => setConfirmingAdd(null)}
+          onConfirm={() => {
+            addMutation.mutate({ name: confirmingAdd });
+            setConfirmingAdd(null);
+          }}
+        >
+          Voters will see the new name immediately.
+        </ConfirmDialog>
+      )}
+
+      {removing && (
+        <ConfirmDialog
+          title={
+            votingActive
+              ? `Remove "${removing.name}" while voting is open?`
+              : `Remove "${removing.name}" from the list?`
+          }
+          confirmLabel="Remove"
+          onCancel={() => setRemovingId(null)}
+          onConfirm={() => {
+            removeMutation.mutate({ id: removing.id });
+            setRemovingId(null);
+          }}
+        >
+          {votingActive ? 'Voters will not be able to select them.' : undefined}
+        </ConfirmDialog>
       )}
     </div>
   );

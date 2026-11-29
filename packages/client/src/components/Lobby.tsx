@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { trpc } from '../trpc';
 import type { ElectionState } from '@officer-election/shared';
 import CandidateRoster from './CandidateRoster';
+import ConfirmDialog from './ConfirmDialog';
 
 interface LobbyProps {
   state: ElectionState;
@@ -15,6 +16,7 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
   const [newName, setNewName] = useState('');
   const [editingBodySize, setEditingBodySize] = useState(false);
   const [bodySize, setBodySize] = useState('');
+  const [settingAsideId, setSettingAsideId] = useState<string | null>(null);
   const shareUrl = `${window.location.origin}/e/${state.election.code}`;
 
   const promoteMutation = trpc.election.promoteToTeller.useMutation({
@@ -49,16 +51,15 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
     onSuccess: () => onAction(),
   });
 
-  const handleDisqualify = (participantId: string, name: string) => {
-    const hasVotedInOpenRound =
-      state.currentRound !== null &&
-      state.voterStatus?.some((v) => v.participantId === participantId && v.hasVoted);
-    const message = hasVotedInOpenRound
-      ? `Disqualify ${name}? Their vote in the current round will be retracted and cannot be recovered.`
-      : `Disqualify ${name}? They will not be able to vote until reinstated.`;
-    if (!confirm(message)) return;
-    disqualifyMutation.mutate({ participantId });
-  };
+  // Derived each render, so the dialog stays accurate if they vote (or are set
+  // aside by another teller) while it is open.
+  const settingAside = state.participants.find(
+    (p) => p.id === settingAsideId && p.disqualifiedAt === null
+  );
+  const settingAsideHasVoted =
+    settingAside !== undefined &&
+    state.currentRound !== null &&
+    (state.voterStatus?.some((v) => v.participantId === settingAside.id && v.hasVoted) ?? false);
 
   const tellerCount = state.participants.filter((p) => p.role === 'teller').length;
   const canStepDown = isTeller && tellerCount > 1;
@@ -150,14 +151,14 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
                     </form>
                   ) : (
                     <>
-                      <span className={isDisqualified ? 'text-gray-400 line-through' : ''}>
+                      <span className={isDisqualified ? 'text-gray-400' : ''}>
                         {p.name}
                       </span>
                       {isMe && <span className="text-sm text-gray-500">(Me)</span>}
                       {isTellerRole && <span className="text-sm text-gray-500">(Teller)</span>}
                       {isDisqualified && (
-                        <span className="text-xs bg-red-50 text-red-600 px-2 py-0.5 rounded">
-                          Disqualified
+                        <span className="text-xs bg-gray-100 text-gray-500 px-2 py-0.5 rounded">
+                          Set aside
                         </span>
                       )}
                     </>
@@ -203,15 +204,15 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
                           disabled={reinstateMutation.isPending}
                           className="text-xs text-blue-600 hover:text-blue-800 disabled:opacity-50 py-2 px-3 sm:py-0 sm:px-0 bg-blue-50 sm:bg-transparent rounded-lg sm:rounded-none hover:bg-blue-100 sm:hover:bg-transparent"
                         >
-                          Reinstate
+                          Restore
                         </button>
                       ) : (
                         <button
-                          onClick={() => handleDisqualify(p.id, p.name)}
+                          onClick={() => setSettingAsideId(p.id)}
                           disabled={disqualifyMutation.isPending}
-                          className="text-xs text-red-600 hover:text-red-800 disabled:opacity-50 py-2 px-3 sm:py-0 sm:px-0 bg-red-50 sm:bg-transparent rounded-lg sm:rounded-none hover:bg-red-100 sm:hover:bg-transparent"
+                          className="text-xs text-gray-500 hover:text-gray-700 disabled:opacity-50 py-2 px-3 sm:py-0 sm:px-0 bg-gray-100 sm:bg-transparent rounded-lg sm:rounded-none hover:bg-gray-200 sm:hover:bg-transparent"
                         >
-                          Disqualify
+                          Set aside
                         </button>
                       )
                     )}
@@ -295,6 +296,22 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
             )}
           </div>
         </div>
+      )}
+
+      {settingAside && (
+        <ConfirmDialog
+          title={`Set ${settingAside.name} aside?`}
+          confirmLabel="Set aside"
+          onCancel={() => setSettingAsideId(null)}
+          onConfirm={() => {
+            disqualifyMutation.mutate({ participantId: settingAside.id });
+            setSettingAsideId(null);
+          }}
+        >
+          {settingAsideHasVoted
+            ? 'Their ballot in this round will be withdrawn. If restored, they can vote again.'
+            : 'They won\u2019t take part in voting until restored. You can restore them at any time.'}
+        </ConfirmDialog>
       )}
 
       {showToast && (
