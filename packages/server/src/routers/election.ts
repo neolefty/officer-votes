@@ -43,6 +43,7 @@ export const electionRouter = router({
         bodySize: input.bodySize ?? null,
         electionType,
         vacancyCount,
+        allowAbstain: input.allowAbstain,
         createdAt: now,
         expiresAt,
       });

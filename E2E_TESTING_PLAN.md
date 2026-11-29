@@ -112,11 +112,11 @@ The client has **zero `data-testid` attributes**. Start with
 `getByRole`/`getByText` against these (verbatim labels, current at writing):
 
 - **Routes** (`App.tsx`): `/` (Home: create/join), `/e/:code` (Election).
-- **Home → create:** button `Create New Election`; radios `Officer election` /
+- **Home → create:** button `Start an Election`; radios `Officer election` /
   `By-election (fill a vacancy)`; inputs `#election-name` (placeholder
-  `e.g., LSA Officers 2024`), `#your-name-create`, `#body-size`; submit
+  `e.g., Assembly officers`), `#your-name-create`, `#body-size`; submit
   `Create`.
-- **Join:** button `Join Election`; inputs `#join-code` (placeholder `ABC123`,
+- **Join:** button `Join with a Code`; inputs `#join-code` (placeholder `ABC123`,
   maxLength 6, uppercased), `#your-name-join`; submit `Join`.
 - **Vote (`VotingRound.tsx`):** heading `#vote-heading`; each name is a
   `<button>` labelled with the name and `aria-pressed` true/false; `Abstain`

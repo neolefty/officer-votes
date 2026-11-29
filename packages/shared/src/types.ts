@@ -18,6 +18,7 @@ interface ElectionBase {
   code: string;
   name: string;
   bodySize: number | null;
+  allowAbstain: boolean; // whether ballots offer an Abstain choice
   createdAt: string;
   expiresAt: string;
 }
@@ -93,6 +94,11 @@ export type CloseVotingResult =
       vacancyCount: number;
     });
 
+// A revealed result, redacted server-side to the round's disclosure level:
+// `all` = full tally; `top` = only the top names (no abstain row), with counts;
+// `top_no_count` = the same names with every count zeroed; `none` = no tallies,
+// and no outcome (`hasMajority: null` for officer rounds, `selection: null`
+// for by-elections).
 interface RoundResultBase {
   round: Round;
   tallies: VoteTally[];
@@ -102,12 +108,14 @@ interface RoundResultBase {
 export type RoundResult =
   | (RoundResultBase & {
       electionType: 'officer';
-      hasMajority: boolean;
+      /** null when the disclosure level is `none` (whether anyone was elected is withheld). */
+      hasMajority: boolean | null;
       majorityThreshold: number;
     })
   | (RoundResultBase & {
       electionType: 'by_election';
-      selection: WinnerSelection;
+      /** null when the disclosure level is `none`. */
+      selection: WinnerSelection | null;
       vacancyCount: number;
     });
 
