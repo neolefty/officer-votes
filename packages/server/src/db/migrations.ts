@@ -152,6 +152,13 @@ export async function runMigrations(
     // Column already exists, ignore
   }
 
+  // The tellers' tentative disclosure choice, synced across their review screens
+  try {
+    await db.run(sql`ALTER TABLE rounds ADD COLUMN pending_disclosure_level TEXT`);
+  } catch {
+    // Column already exists, ignore
+  }
+
   // By-election candidate roster (separate from participants)
   await db.run(sql`
     CREATE TABLE IF NOT EXISTS candidates (

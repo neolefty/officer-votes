@@ -12,6 +12,7 @@ import {
 import type {
   Candidate,
   CloseVotingResult,
+  DisclosureLevel,
   Election,
   ElectionState,
   RoundLogEntry,
@@ -56,11 +57,13 @@ export async function getElectionState(
   let voterStatus: { participantId: string; hasVoted: boolean }[] | undefined;
   let result: RoundResult | undefined;
   let pendingResult: CloseVotingResult | undefined;
+  let pendingDisclosure: DisclosureLevel | null | undefined;
 
   // Every teller reviews the full tally while the round awaits disclosure.
   // Teller-only: voters must not receive undisclosed tallies.
   if (pendingRound && participant.role === 'teller') {
     pendingResult = await getCloseVotingResult(pendingRound, election);
+    pendingDisclosure = pendingRound.pendingDisclosureLevel;
   }
 
   if (currentRound) {
@@ -154,6 +157,7 @@ export async function getElectionState(
     hasVoted,
     voterStatus,
     pendingResult,
+    pendingDisclosure,
     result,
     roundLog,
     serverNow: Date.now(),

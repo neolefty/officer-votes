@@ -38,6 +38,12 @@ export const rounds = sqliteTable('rounds', {
   eligibleCandidateIds: text('eligible_candidate_ids'),
   status: text('status', { enum: ['voting', 'closed', 'revealed', 'cancelled'] }).notNull(),
   disclosureLevel: text('disclosure_level', { enum: ['top', 'top_no_count', 'all', 'none'] }),
+  // The option highlighted on the tellers' shared review while the round is
+  // `closed`. A tentative choice, shown to tellers only; `disclosureLevel` is
+  // what was actually shared. null = nobody has picked yet (client default).
+  pendingDisclosureLevel: text('pending_disclosure_level', {
+    enum: ['top', 'top_no_count', 'all', 'none'],
+  }),
   // unix ms; teller-set soft deadline. Once passed, vote changes/withdrawals
   // lock ("ending soon") but first-time votes stay accepted until closeVoting.
   // NOT a status: locked is derived as closesAt != null && now >= closesAt.

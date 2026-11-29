@@ -1,7 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { seed, expectTRPCError, db, schema } from '../test/harness.js';
 import type { Seeded } from '../test/harness.js';
+import { sseManager } from '../sse.js';
 
 function countFor(result: { tallies: { candidateId: string | null; count: number }[] }, candidateId: string | null) {
   return result.tallies.find((t) => t.candidateId === candidateId)?.count ?? 0;
@@ -130,6 +131,82 @@ describe('shared teller review of a closed round', () => {
     expect(state.pendingRound).toBeNull();
     expect(state.pendingResult).toBeUndefined();
     expect(state.result?.round.disclosureLevel).toBe('top');
+  });
+
+  describe('the highlighted disclosure option', () => {
+    it('starts unset and follows the last teller to pick', async () => {
+      const { s, secondTeller } = await seedClosed();
+      const roundId = s.round!.id;
+      expect((await s.callerFor(s.teller).election.get()).pendingDisclosure).toBeNull();
+
+      await s.callerFor(s.teller).round.selectDisclosure({ roundId, disclosureLevel: 'all' });
+      expect((await s.callerFor(secondTeller).election.get()).pendingDisclosure).toBe('all');
+
+      await s.callerFor(secondTeller).round.selectDisclosure({ roundId, disclosureLevel: 'none' });
+      expect((await s.callerFor(s.teller).election.get()).pendingDisclosure).toBe('none');
+    });
+
+    it('shares nothing: the round stays closed and voters learn no level', async () => {
+      const { s } = await seedClosed();
+      const roundId = s.round!.id;
+      const broadcast = vi.spyOn(sseManager, 'broadcast');
+
+      await s.callerFor(s.teller).round.selectDisclosure({ roundId, disclosureLevel: 'all' });
+
+      // The broadcast reaches voters, so it names the round and nothing else.
+      const calls = broadcast.mock.calls.filter(([, event]) => event === 'disclosure_selected');
+      expect(calls.map(([, , data]) => data)).toEqual([{ roundId }]);
+      broadcast.mockRestore();
+
+      const state = await s.callerFor(s.voters[1]).election.get();
+      expect(state.pendingRound?.status).toBe('closed');
+      expect(state.pendingRound?.disclosureLevel).toBeNull();
+      expect(state.pendingDisclosure).toBeUndefined();
+      expect(state.pendingResult).toBeUndefined();
+      expect(JSON.stringify(state)).not.toContain('pendingDisclosure');
+    });
+
+    it('does not decide what is shared: the level passed to Share stands', async () => {
+      const { s } = await seedClosed();
+      const roundId = s.round!.id;
+      const teller = s.callerFor(s.teller);
+      await teller.round.selectDisclosure({ roundId, disclosureLevel: 'all' });
+      await teller.round.end({ roundId, disclosureLevel: 'none' });
+
+      const state = await teller.election.get();
+      expect(state.result?.round.disclosureLevel).toBe('none');
+      expect(state.pendingDisclosure).toBeUndefined();
+    });
+
+    it('is teller-only', async () => {
+      const { s } = await seedClosed();
+      await expectTRPCError(
+        s.callerFor(s.voters[1]).round.selectDisclosure({
+          roundId: s.round!.id,
+          disclosureLevel: 'all',
+        }),
+        'FORBIDDEN'
+      );
+    });
+
+    it('is refused unless the round is closed and awaiting sharing', async () => {
+      const open = await seed();
+      await expectTRPCError(
+        open.callerFor(open.teller).round.selectDisclosure({
+          roundId: open.round!.id,
+          disclosureLevel: 'all',
+        }),
+        'NOT_FOUND'
+      );
+
+      const { s } = await seedClosed();
+      const teller = s.callerFor(s.teller);
+      await teller.round.end({ roundId: s.round!.id, disclosureLevel: 'top' });
+      await expectTRPCError(
+        teller.round.selectDisclosure({ roundId: s.round!.id, disclosureLevel: 'all' }),
+        'NOT_FOUND'
+      );
+    });
   });
 
   it('still rejects sharing a round that was cancelled', async () => {

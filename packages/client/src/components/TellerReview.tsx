@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { trpc } from '../trpc';
 import type { CloseVotingResult, DisclosureLevel, Round } from '@officer-election/shared';
+import { isDisclosureAvailable } from '../pages/selectView';
 
 interface TellerReviewProps {
   round: Round;
   results: CloseVotingResult;
+  /** The option highlighted for every teller (from server state). */
+  selectedDisclosure: DisclosureLevel;
   /** Called after any share attempt settles, so the parent can refetch state. */
   onAction: () => void;
   /** Called when this teller shared a by-election tie, so the parent can open
@@ -12,25 +15,40 @@ interface TellerReviewProps {
   onTieRunoff: (tied: { id: string; name: string }[]) => void;
 }
 
-// Default disclosure: officer = clean announce when majority; by-election = top with counts.
-function defaultDisclosure(results: CloseVotingResult): DisclosureLevel {
-  if (results.electionType === 'officer') {
-    return results.hasMajority ? 'top_no_count' : 'top';
-  }
-  return 'top';
-}
-
 /**
  * What every teller sees while a round is closed but not yet shared: the full
- * tally and the disclosure choice. The selection is local to each teller; the
- * first teller to press Share decides, and everyone moves on to the shared
- * results together. Mount with `key={round.id}` so state resets per round.
+ * tally and the disclosure choice. The highlighted option is shared: when one
+ * teller picks, every teller's screen follows. The first teller to press Share
+ * decides, and everyone moves on to the shared results together. Mount with
+ * `key={round.id}` so state resets per round.
  */
-export default function TellerReview({ round, results, onAction, onTieRunoff }: TellerReviewProps) {
-  const [selectedDisclosure, setSelectedDisclosure] = useState<DisclosureLevel>(() =>
-    defaultDisclosure(results)
-  );
+export default function TellerReview({
+  round,
+  results,
+  selectedDisclosure,
+  onAction,
+  onTieRunoff,
+}: TellerReviewProps) {
   const [error, setError] = useState<string | null>(null);
+  const utils = trpc.useUtils();
+
+  // The highlight lives in the election state, so show this teller's pick
+  // there right away; the refetch that follows (ours, or the one every teller
+  // runs on the SSE event) settles on whatever the server holds.
+  const selectMutation = trpc.round.selectDisclosure.useMutation({
+    onMutate: ({ disclosureLevel }) => {
+      utils.election.get.setData(undefined, (old) =>
+        old ? { ...old, pendingDisclosure: disclosureLevel } : old
+      );
+    },
+    onSettled: () => onAction(),
+  });
+
+  const handleSelect = (level: DisclosureLevel) => {
+    if (level === selectedDisclosure) return;
+    setError(null);
+    selectMutation.mutate({ roundId: round.id, disclosureLevel: level });
+  };
 
   const endMutation = trpc.round.end.useMutation({
     onSuccess: () => {
@@ -69,13 +87,14 @@ export default function TellerReview({ round, results, onAction, onTieRunoff }: 
 
       <p className="text-gray-600 mb-1">How would you like to share the results?</p>
       <p className="text-sm text-gray-500 mb-4">
-        Any teller can share. Once one does, everyone sees the results.
+        All tellers see the option chosen here. Any teller can share; once one does, everyone
+        sees the results.
       </p>
 
       <DisclosureOptions
         selectedDisclosure={selectedDisclosure}
         results={results}
-        onSelect={setSelectedDisclosure}
+        onSelect={handleSelect}
       />
 
       <button
@@ -268,7 +287,7 @@ function getDisclosureCopy(results: CloseVotingResult): DisclosureCopy {
       topNoCountDescription: results.hasMajority
         ? 'Reveal who was elected, without counts'
         : 'Requires majority (not available)',
-      topNoCountDisabled: !results.hasMajority,
+      topNoCountDisabled: !isDisclosureAvailable(results, 'top_no_count'),
     };
   }
   const byElection = getByElectionDisclosureCopy(results.selection);
