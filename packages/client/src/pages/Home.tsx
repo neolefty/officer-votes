@@ -67,31 +67,71 @@ export default function Home() {
   };
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen p-4">
+    <div className="flex flex-col items-center min-h-screen px-4 py-10 sm:py-16">
       <div className="w-full max-w-md">
-        <h1 className="text-3xl font-bold text-center mb-8">Election</h1>
+        <h1 className="text-3xl font-bold text-center mb-3">Election</h1>
+        <p className="text-center text-gray-600 mb-8">
+          A simple way for a Spiritual Assembly, council, or other body to elect its officers, or
+          fill a vacancy, by secret ballot &mdash; each member voting from their own phone or
+          computer.
+        </p>
 
         {mode === null && (
-          <div className="space-y-4">
-            <button
-              onClick={() => setMode('create')}
-              className="w-full py-3 px-4 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition"
-            >
-              Create New Election
-            </button>
-            <button
-              onClick={() => setMode('join')}
-              className="w-full py-3 px-4 bg-gray-200 text-gray-800 rounded-lg font-medium hover:bg-gray-300 transition"
-            >
-              Join Election
-            </button>
-          </div>
+          <>
+            <div className="space-y-4">
+              <div>
+                <button
+                  onClick={() => setMode('create')}
+                  className="w-full py-3 px-4 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition"
+                >
+                  Start an Election
+                </button>
+                <p className="text-xs text-gray-500 text-center mt-1.5">
+                  You&apos;ll be its first teller.
+                </p>
+              </div>
+              <button
+                onClick={() => setMode('join')}
+                className="w-full py-3 px-4 bg-gray-200 text-gray-800 rounded-lg font-medium hover:bg-gray-300 transition"
+              >
+                Join with a Code
+              </button>
+            </div>
+
+            <dl className="mt-10 space-y-4 text-sm">
+              <div>
+                <dt className="font-medium text-gray-800">No nominations, no campaigning.</dt>
+                <dd className="text-gray-600">
+                  Each person votes, in private, for whoever they feel is best suited to serve.
+                </dd>
+              </div>
+              <div>
+                <dt className="font-medium text-gray-800">Tellers guide the process.</dt>
+                <dd className="text-gray-600">
+                  They open each round of voting, review the result privately, and choose how much
+                  of it to share.
+                </dd>
+              </div>
+              <div>
+                <dt className="font-medium text-gray-800">Ballots are anonymous.</dt>
+                <dd className="text-gray-600">
+                  No one, including the tellers, can see how anyone voted.
+                </dd>
+              </div>
+              <div>
+                <dt className="font-medium text-gray-800">Nothing to install.</dt>
+                <dd className="text-gray-600">
+                  Share a six-character code or a link; members join with just their name.
+                </dd>
+              </div>
+            </dl>
+          </>
         )}
 
         {mode === 'create' && (
           <form onSubmit={handleCreate} className="space-y-4">
             <p className="text-sm text-gray-600 mb-4">
-              An election session lets you elect officers (Chair, Secretary, etc.) or fill a vacancy by by-election. You can designate additional tellers and hold multiple rounds of voting.
+              You&apos;ll be this election&apos;s first teller. You can name additional tellers and hold as many rounds of voting as you need.
             </p>
             <fieldset className="space-y-2">
               <legend className="block text-sm font-medium mb-1">Election Type</legend>
@@ -108,7 +148,7 @@ export default function Home() {
                 />
                 <span className="text-sm">
                   <span className="block font-medium">Officer election</span>
-                  <span className="block text-gray-500">Elect officers (Chair, Secretary, etc.) from the assembly. Majority required.</span>
+                  <span className="block text-gray-500">Elect officers (Chair, Secretary, etc.) from among the members. A majority is needed to be elected.</span>
                 </span>
               </label>
               <label className={`flex items-start gap-3 p-3 border-2 rounded-lg cursor-pointer transition ${
@@ -137,7 +177,7 @@ export default function Home() {
                 type="text"
                 value={electionName}
                 onChange={(e) => setElectionName(e.target.value)}
-                placeholder={electionType === 'by_election' ? 'e.g., By-election for LSA vacancy' : 'e.g., LSA Officers 2024'}
+                placeholder={electionType === 'by_election' ? 'e.g., By-election for Assembly vacancy' : 'e.g., Assembly officers'}
                 className="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 autoFocus
               />
@@ -158,20 +198,20 @@ export default function Home() {
             {electionType === 'officer' && (
               <div>
                 <label htmlFor="body-size" className="block text-sm font-medium mb-1">
-                  Body Size <span className="text-gray-400 font-normal">(optional)</span>
+                  Number of Members <span className="text-gray-400 font-normal">(optional)</span>
                 </label>
                 <input
                   id="body-size"
                   type="number"
                   value={bodySize}
                   onChange={(e) => setBodySize(e.target.value)}
-                  placeholder="e.g., 9 for LSA"
+                  placeholder="e.g., 9 for a Local Spiritual Assembly"
                   min="1"
                   max="100"
                   className="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 />
                 <p className="text-xs text-gray-500 mt-1">
-                  Used to calculate majority. Leave blank to use votes cast.
+                  Used to calculate a majority. Leave blank to use the number of votes cast.
                 </p>
               </div>
             )}
@@ -247,7 +287,13 @@ export default function Home() {
       </div>
 
       <div className="w-full max-w-md mt-12 pt-6 border-t border-gray-200">
-        <h2 className="text-sm font-medium text-gray-500 mb-4">Guidance & Resources</h2>
+        <h2 className="text-sm font-medium text-gray-500 mb-2">
+          On the Spirit of Bah&aacute;&apos;&iacute; Elections
+        </h2>
+        <p className="text-sm text-gray-600 mb-4">
+          This is a tool for the tellers. The prayer, reflection, and consultation that surround an
+          election happen outside it.
+        </p>
 
         <div className="space-y-4 text-sm">
           <div>
@@ -312,6 +358,34 @@ export default function Home() {
           </div>
         </div>
       </div>
+
+      <footer className="w-full max-w-md mt-10 pt-6 border-t border-gray-200 text-xs text-gray-500 space-y-2">
+        <p>
+          Election is free, non-commercial, and{' '}
+          <a
+            href="https://github.com/neolefty/officer-votes"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-blue-600 hover:text-blue-800 hover:underline"
+          >
+            open source
+          </a>
+          .
+        </p>
+        <p>
+          It is not sponsored by any Bah&aacute;&apos;&iacute; institution. It is used by the{' '}
+          <a
+            href="https://midwestbahai.org"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-blue-600 hover:text-blue-800 hover:underline"
+          >
+            Regional Bah&aacute;&apos;&iacute; Council of the Midwestern States
+          </a>{' '}
+          and the Local Spiritual Assembly of the Bah&aacute;&apos;&iacute;s of West Lafayette,
+          Indiana.
+        </p>
+      </footer>
     </div>
   );
 }
