@@ -3,7 +3,7 @@
   "project": "generals-royale",
   "repo": "neolefty/generals-royale",
   "host_template": "{project}-pr-{pr}.preview.beechersoftware.com",
-  "port_base": 6000,
+  "port_base": 16000,
   "internal_port": 8080,
   "preview_key": "__PREVIEW_KEY__",
   "caddy_dir": "/etc/caddy/preview",

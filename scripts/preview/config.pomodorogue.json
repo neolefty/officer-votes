@@ -3,7 +3,7 @@
   "project": "pomodorogue",
   "repo": "neolefty/pomodorogue",
   "host_template": "{project}-pr-{pr}.preview.beechersoftware.com",
-  "port_base": 5000,
+  "port_base": 15000,
   "internal_port": 8080,
   "preview_key": "__PREVIEW_KEY__",
   "caddy_dir": "/etc/caddy/preview",

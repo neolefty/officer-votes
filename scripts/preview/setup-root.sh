@@ -44,7 +44,24 @@ if [ ! -f "/etc/pr-preview/$PROJECT.json" ]; then
         > "/etc/pr-preview/$PROJECT.json"
     echo "   created with preview key: $KEY"
 else
-    echo "   exists; leaving as-is"
+    # Keep the existing key and settings, but migrate a pre-host_template
+    # config: the reconciler installed above expects host_template.
+    python3 - "/etc/pr-preview/$PROJECT.json" "$SRC_DIR/config.$PROJECT.json" <<'PY'
+import json, sys
+cfg_path, tmpl_path = sys.argv[1:]
+with open(cfg_path) as f:
+    cfg = json.load(f)
+if "host_template" in cfg:
+    print("   exists; leaving as-is")
+    sys.exit(0)
+with open(tmpl_path) as f:
+    cfg["host_template"] = json.load(f)["host_template"]
+old = cfg.pop("domain", None)
+with open(cfg_path, "w") as f:  # rewrite in place, keeping owner and mode
+    json.dump(cfg, f, indent=2)
+    f.write("\n")
+print(f"   exists; migrated domain {old!r} -> host_template {cfg['host_template']!r}")
+PY
 fi
 
 echo "== systemd units"

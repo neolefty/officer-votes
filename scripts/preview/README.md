@@ -37,8 +37,10 @@ Everything is keyed on **PR number**, never branch name:
 - hostname from the config's `host_template`
   (`{project}-pr-{pr}.preview.beechersoftware.com`), container
   `pp-<project>-pr<n>`, volume `ppdata-<project>-pr<n>`, port `port_base + n`
-  (officer-votes 4000, pomodorogue 5000, generals-royale 6000; so
-  officer-votes PR 123 → 4123).
+  (officer-votes 4000, pomodorogue 15000, generals-royale 16000; so
+  officer-votes PR 123 → 4123). Windows avoid ports of common host services
+  (Postgres 5432, Redis 6379, X11 6000+); a taken port makes `docker run` fail,
+  and the PR comment says the container failed to start.
 
 The project goes in the *same* DNS label as the PR number (`officer-votes-pr-12`,
 not `pr-12.officer-votes`) because a wildcard record matches exactly one label:
@@ -62,6 +64,15 @@ drive-by scanners, not determined humans — acceptable for throwaway test
 instances with fake data. The key lives in `/etc/pr-preview/<project>.json`
 on the host, not in the repo.
 
+The gate cookie is host-only (no `Domain` attribute), so it unlocks exactly one
+preview and never reaches other previews or other `beechersoftware.com` hosts.
+The reverse isn't enforceable: code running in any preview can set its own
+cookie with `Domain=.preview.beechersoftware.com` or `Domain=.beechersoftware.com`,
+and browsers treat all of them as one site for `SameSite`. Fine for throwaway
+test apps; don't point previews at anything that trusts cookies on
+`beechersoftware.com`. Full isolation would need a separate registrable domain
+for previews (ideally on the Public Suffix List).
+
 ## Files
 
 | File | Purpose | Installed to |
@@ -84,9 +95,8 @@ sudoers rule allowing only `systemctl reload caddy`, and the state dir
 - `gh` authenticated as a user that can read PRs and write comments
 - Python ≥ 3.10
 - A wildcard DNS record covering `host_template`. In place:
-  `*.preview.beechersoftware.com CNAME home.beechersoftware.com` (Route 53
-  zone `Z3QDIS7MKNR60Z`, Bill's personal AWS account), so a home IP change
-  only needs `home` updated.
+  `*.preview.beechersoftware.com CNAME home.beechersoftware.com`, so a home
+  IP change only needs `home` updated.
 - Let's Encrypt allows 50 new certs/week per registered domain; all projects
   share beechersoftware.com's budget (one cert per PR hostname).
 
@@ -114,7 +124,7 @@ remove its container, then `docker volume rm ppdata-officer-votes-pr<n>`.
   reload; a failure leaves the old config running. `caddy validate --config
   /etc/caddy/Caddyfile` shows the offending file.
 - **Cert errors on first visit**: Let's Encrypt issuance happens on the first
-  request to a new `pr-<n>` hostname; give it a few seconds and retry. Needs
+  request to a new preview hostname; give it a few seconds and retry. Needs
   ports 80/443 reachable and the wildcard DNS record in place.
 - **401 despite the keyed link**: the key in the PR comment must match
   `preview_key` in `/etc/pr-preview/<project>.json` (changing the key orphans
@@ -124,7 +134,8 @@ remove its container, then `docker volume rm ppdata-officer-votes-pr<n>`.
 
 1. Add a root `Dockerfile` (and `.dockerignore`) to the project that builds
    and serves the whole app on one port.
-2. Add `config.<project>.json` here: repo slug, the shared `host_template`, a
+2. Add `config.<project>.json` here: repo slug, the shared `host_template`
+   (must contain `{project}` and `{pr}`), a
    fresh `port_base` at least 1000 away from other projects on the same host,
    the container's internal port, env/data mount if it keeps data.
 3. `sudo bash setup-root.sh <project>` on the host (DNS is already covered by

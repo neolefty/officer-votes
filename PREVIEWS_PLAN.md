@@ -9,9 +9,8 @@ Projects: **officer-votes**, **pomodorogue**, **generals-royale**.
 
 ## Decisions
 
-- **Domain:** `preview.beechersoftware.com` (Bill's personal AWS account),
-  replacing the earlier per-project `preview.wlbahai.org` plan, which was never
-  installed.
+- **Domain:** `preview.beechersoftware.com`, replacing the earlier per-project
+  `preview.wlbahai.org` plan, which was never installed.
 - **Hostname shape:** `<project>-pr-<n>` as a *single* DNS label, so one wildcard
   (`*.preview…`) covers every project. Nested `pr-<n>.<project>.preview…` would
   need a wildcard record per project.
@@ -23,39 +22,37 @@ Projects: **officer-votes**, **pomodorogue**, **generals-royale**.
 - **Tooling stays in `officer-votes/scripts/preview/` for now**, with every
   project's `config.<project>.json` there (`setup-root.sh` reads configs from
   its own directory). Moving it to its own repo is optional later.
-- **Port windows:** officer-votes 4000, pomodorogue 5000, generals-royale 6000.
+- **Port windows:** officer-votes 4000, pomodorogue 15000, generals-royale 16000
+  (5000s and 6000s would collide with Postgres 5432, Redis 6379 and X11).
 
-## Status (2026-11-28)
+## Status (2026-11-29)
 
 | Step | State |
 |---|---|
-| Route 53: `*.preview.beechersoftware.com CNAME home.beechersoftware.com` (TTL 300, zone `Z3QDIS7MKNR60Z`) | **Done**, resolves to 172.87.22.70 |
-| Reconciler: hostname from config `host_template` instead of `pr-{n}.{domain}` | **Done**, officer-votes branch `preview/shared-domain` |
-| Configs: `config.{officer-votes,pomodorogue,generals-royale}.json` | **Done**, same branch |
-| pomodorogue: `Dockerfile` + `.dockerignore` (pnpm build → `caddy file-server` on :8080) | **Done**, built and smoke-tested locally; branch `preview/dockerfile`, local only |
-| generals-royale: `Dockerfile` + `.dockerignore`; client connects to its own origin outside dev; server serves `STATIC_DIR` if set | **Done**, built and smoke-tested locally (page + socket.io handshake); branch `preview/dockerfile` off `origin/main`, local only |
-| Push branches / merge | officer-votes: PR #7. Dockerfile branches in the other two: local only, pending |
-| Host install: `sudo bash setup-root.sh <project>` on calcite | **officer-votes done** (2026-11-28); pomodorogue and generals-royale wait for their Dockerfile PRs to merge, since pomodorogue's open PRs #3/#4 have no Dockerfile and would just report build failures |
-| End-to-end check | **officer-votes done**: PRs #7 and #8 deployed within seconds, valid HTTPS certs, 401 without key, 200 with keyed link, sticky comment posted. Other two pending |
+| DNS: `*.preview.beechersoftware.com CNAME home.beechersoftware.com` | **Done** |
+| Reconciler: hostname from config `host_template`; per-project configs | **Done**, merged to officer-votes `main` (PR #7) |
+| officer-votes host install (`sudo bash setup-root.sh officer-votes`) | **Done** (2026-11-28) |
+| officer-votes end-to-end check | **Done**: PRs #7 and #8 deployed within seconds, valid HTTPS certs, 401 without key, 200 with keyed link, sticky comment posted |
+| pomodorogue: `Dockerfile` + `.dockerignore` (pnpm build → `caddy file-server` on :8080) | Built and smoke-tested locally; branch `preview/dockerfile`, not pushed |
+| generals-royale: `Dockerfile` + `.dockerignore`; client connects to its own origin outside dev; server serves `STATIC_DIR` if set | Built and smoke-tested locally (page + socket.io handshake); branch `preview/dockerfile` off `origin/main`, not pushed |
+| pomodorogue and generals-royale host installs | Waiting for their Dockerfile PRs to merge, since pomodorogue's open PRs #3/#4 have no Dockerfile and would just report build failures |
 
 ## Remaining steps
 
-1. Merge `preview/shared-domain` in officer-votes, and the `preview/dockerfile`
-   branches in pomodorogue and generals-royale. The two Dockerfile branches
-   don't depend on the host being set up.
-2. On calcite: update the checkout or staged copy of `scripts/preview/`
-   (refreshed 2026-11-28 from this branch; the old wlbahai copy is kept in
-   `~/pr-preview-setup.old-wlbahai`), then run, once per project:
+1. Push and merge the `preview/dockerfile` branches in pomodorogue and
+   generals-royale. They don't depend on the host being set up.
+2. On calcite: refresh the staged copy of `scripts/preview/` from officer-votes
+   `main`, then run:
    ```sh
-   sudo bash setup-root.sh officer-votes
    sudo bash setup-root.sh pomodorogue
    sudo bash setup-root.sh generals-royale
    ```
-   Each run installs the shared reconciler and units (idempotent), creates
+   Each run reinstalls the shared reconciler and units (idempotent), creates
    `/etc/pr-preview/<project>.json` with its own key, and enables
-   `pr-preview@<project>.timer`.
-3. Check that `gh` on calcite (as bbaker) can read PRs and comment on all three
-   repos.
+   `pr-preview@<project>.timer`. Re-running it for officer-votes is harmless
+   (it keeps the existing config, migrating an old `domain` key if present),
+   and is how reconciler updates get installed.
+3. Check that `gh` on calcite can read PRs and comment on both repos.
 4. Open a trivial PR on each repo. Within ~3 min the sticky comment should
    carry a working link. The first request per hostname takes a few seconds
    while Caddy gets the certificate.
@@ -68,8 +65,7 @@ Projects: **officer-votes**, **pomodorogue**, **generals-royale**.
 - **Fork PRs** are never deployed. All three repos are under `neolefty`, so this
   only matters if outside contributors appear.
 - **Resource caps:** officer-votes 1g, pomodorogue 256m, generals-royale 512m;
-  each container gets 1 CPU. Revisit if calcite gets tight (it also runs a large
-  self-hosted Sentry that may be decommissioned).
+  each container gets 1 CPU. Revisit if calcite gets tight.
 - **Later:** move `scripts/preview/` into its own repo once a fourth project
   joins, or sooner if editing configs for other projects inside officer-votes
   becomes awkward.
