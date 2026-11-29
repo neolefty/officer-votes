@@ -376,7 +376,7 @@ function WaitingForDisclosure({ round }: { round: Round }) {
 
       <div className="bg-gray-50 rounded-xl p-6">
         <p className="text-gray-600">
-          Voting has ended. The tellers are preparing to share the results...
+          Voting has ended. The results will be shared shortly...
         </p>
       </div>
     </div>

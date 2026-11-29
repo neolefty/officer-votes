@@ -56,7 +56,7 @@ export default function TellerReview({ round, results, onAction, onTieRunoff }: 
       <h2 className="text-xl font-semibold mb-1 text-center">Results: {round.office}</h2>
       {round.description && <p className="text-gray-600 text-center">{round.description}</p>}
       <p className="text-sm text-gray-500 text-center mt-1 mb-4">
-        Voting has ended. All tellers see this screen; everyone else is waiting.
+        Voting has ended. All tellers see this screen; others are waiting for the results to be shared.
       </p>
 
       <TellerResultsView results={results} />
@@ -262,9 +262,9 @@ interface DisclosureCopy {
 function getDisclosureCopy(results: CloseVotingResult): DisclosureCopy {
   if (results.electionType === 'officer') {
     return {
-      topLabel: 'Show top recipient(s) with count',
+      topLabel: 'Show those with the most votes, with count',
       topDescription: 'Reveal who received the most votes and how many',
-      topNoCountLabel: 'Show top recipient(s) only',
+      topNoCountLabel: 'Show who was elected only',
       topNoCountDescription: results.hasMajority
         ? 'Reveal who was elected, without counts'
         : 'Requires majority (not available)',
