@@ -1,8 +1,11 @@
 # PR previews
 
-Every open (non-fork) PR on this repo gets a live test instance at
-`https://pr-<number>.preview.wlbahai.org/?pp=<key>`, linked from a sticky
-comment on the PR. Instances update automatically on push and are destroyed
+Every open (non-fork) PR on a participating repo gets a live test instance at
+`https://<project>-pr-<number>.preview.beechersoftware.com/?pp=<key>`, linked
+from a sticky comment on the PR. One reconciler and one wildcard DNS record
+serve several projects (officer-votes, pomodorogue, generals-royale); this
+directory is the shared copy of the tooling, configs for all of them included.
+See `PREVIEWS_PLAN.md` at the repo root for rollout status. Instances update automatically on push and are destroyed
 when the PR closes. This doc is written for coding agents and humans
 maintaining or porting the system.
 
@@ -31,9 +34,16 @@ until a new push (the PR comment says so).
 
 Everything is keyed on **PR number**, never branch name:
 
-- hostname `pr-<n>.preview.wlbahai.org`, container `pp-<project>-pr<n>`,
-  volume `ppdata-<project>-pr<n>`, port `port_base + n` (officer-votes: 4000,
-  so PR 123 → 4123).
+- hostname from the config's `host_template`
+  (`{project}-pr-{pr}.preview.beechersoftware.com`), container
+  `pp-<project>-pr<n>`, volume `ppdata-<project>-pr<n>`, port `port_base + n`
+  (officer-votes 4000, pomodorogue 5000, generals-royale 6000; so
+  officer-votes PR 123 → 4123).
+
+The project goes in the *same* DNS label as the PR number (`officer-votes-pr-12`,
+not `pr-12.officer-votes`) because a wildcard record matches exactly one label:
+this way `*.preview.beechersoftware.com` covers every project with no per-project
+DNS.
 
 Why: PR numbers are always DNS-safe, short, stable, unique, and map to ports
 arithmetically. Branch names would need slugging (`/`, case, 63-char DNS
@@ -73,8 +83,12 @@ sudoers rule allowing only `systemctl reload caddy`, and the state dir
 - Docker, with the run user in the `docker` group
 - `gh` authenticated as a user that can read PRs and write comments
 - Python ≥ 3.10
-- A wildcard DNS record: `*.preview.wlbahai.org A <host IP>` (one record
-  covers all PRs; in Route 53 just put `*` in the leftmost label)
+- A wildcard DNS record covering `host_template`. In place:
+  `*.preview.beechersoftware.com CNAME home.beechersoftware.com` (Route 53
+  zone `Z3QDIS7MKNR60Z`, Bill's personal AWS account), so a home IP change
+  only needs `home` updated.
+- Let's Encrypt allows 50 new certs/week per registered domain; all projects
+  share beechersoftware.com's budget (one cert per PR hostname).
 
 ## Operations
 
@@ -108,12 +122,13 @@ remove its container, then `docker volume rm ppdata-officer-votes-pr<n>`.
 
 ## Porting to another project
 
-1. Copy `scripts/preview/` (or just reference this repo's copy).
-2. Write `config.<project>.json`: repo slug, domain (`*.test.<project>.com`
-   etc.), a fresh `port_base` at least 1000 away from other projects on the
-   same host, the container's internal port, env/data mount.
-3. Add the wildcard DNS record for that domain → the host.
-4. `sudo bash setup-root.sh <project>`.
+1. Add a root `Dockerfile` (and `.dockerignore`) to the project that builds
+   and serves the whole app on one port.
+2. Add `config.<project>.json` here: repo slug, the shared `host_template`, a
+   fresh `port_base` at least 1000 away from other projects on the same host,
+   the container's internal port, env/data mount if it keeps data.
+3. `sudo bash setup-root.sh <project>` on the host (DNS is already covered by
+   the shared wildcard).
 
 The reconciler assumes the project has a single `Dockerfile` at the repo root
 that builds and runs the whole app. Projects needing sidecars (a database,

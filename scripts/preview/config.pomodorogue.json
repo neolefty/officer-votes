@@ -1,0 +1,13 @@
+{
+  "//": "Template for /etc/pr-preview/pomodorogue.json. setup-root.sh copies it there, replacing __PREVIEW_KEY__ with a generated secret. Nothing else here is secret.",
+  "project": "pomodorogue",
+  "repo": "neolefty/pomodorogue",
+  "host_template": "{project}-pr-{pr}.preview.beechersoftware.com",
+  "port_base": 5000,
+  "internal_port": 8080,
+  "preview_key": "__PREVIEW_KEY__",
+  "caddy_dir": "/etc/caddy/preview",
+  "state_dir": "~/.local/state/pr-preview/pomodorogue",
+  "memory": "256m",
+  "cpus": "1"
+}

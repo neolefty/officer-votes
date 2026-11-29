@@ -47,7 +47,12 @@ class Config:
         raw = json.loads(Path(path).read_text())
         self.project: str = raw["project"]          # e.g. "officer-votes"
         self.repo: str = raw["repo"]                # e.g. "neolefty/officer-votes"
-        self.domain: str = raw["domain"]            # e.g. "preview.wlbahai.org"
+        # Hostname per PR; {project} and {pr} are substituted. Keep it to one
+        # label left of a shared wildcard so a single DNS record covers every
+        # project, e.g. "{project}-pr-{pr}.preview.beechersoftware.com".
+        self.host_template: str = raw["host_template"]
+        if "{pr}" not in self.host_template:
+            raise ValueError("host_template must contain {pr}")
         self.port_base: int = raw["port_base"]      # e.g. 4000 -> PR 123 gets 4123
         self.internal_port: int = raw["internal_port"]  # container port, e.g. 8080
         self.preview_key: str = raw["preview_key"]  # cookie-gate secret
@@ -71,7 +76,7 @@ class Config:
         return f"pr-preview/{self.project}:pr{pr}-{sha[:12]}"
 
     def host(self, pr: int) -> str:
-        return f"pr-{pr}.{self.domain}"
+        return self.host_template.format(project=self.project, pr=pr)
 
     def port(self, pr: int) -> int:
         port = self.port_base + pr

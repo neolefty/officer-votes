@@ -1,0 +1,13 @@
+{
+  "//": "Template for /etc/pr-preview/generals-royale.json. setup-root.sh copies it there, replacing __PREVIEW_KEY__ with a generated secret. Nothing else here is secret.",
+  "project": "generals-royale",
+  "repo": "neolefty/generals-royale",
+  "host_template": "{project}-pr-{pr}.preview.beechersoftware.com",
+  "port_base": 6000,
+  "internal_port": 8080,
+  "preview_key": "__PREVIEW_KEY__",
+  "caddy_dir": "/etc/caddy/preview",
+  "state_dir": "~/.local/state/pr-preview/generals-royale",
+  "memory": "512m",
+  "cpus": "1"
+}
