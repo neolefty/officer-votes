@@ -3,6 +3,7 @@ import { trpc } from '../trpc';
 import type { ElectionState } from '@officer-election/shared';
 import CandidateRoster from './CandidateRoster';
 import ConfirmDialog from './ConfirmDialog';
+import { getCopyUrl } from './inviteLink';
 
 interface LobbyProps {
   state: ElectionState;
@@ -29,6 +30,7 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
     onError: (err: { message: string }) => setParticipantError(err.message),
   };
   const shareUrl = `${window.location.origin}/e/${state.election.code}`;
+  const copyUrl = getCopyUrl(shareUrl, document.cookie);
 
   const promoteMutation = trpc.election.promoteToTeller.useMutation(participantActionHandlers);
 
@@ -91,7 +93,7 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
   }, [canStepDown]);
 
   const copyLink = async () => {
-    await navigator.clipboard.writeText(shareUrl);
+    await navigator.clipboard.writeText(copyUrl);
     setShowToast(true);
     setTimeout(() => setShowToast(false), 2000);
   };
