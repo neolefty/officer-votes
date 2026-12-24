@@ -2,6 +2,7 @@ import { eq, desc } from 'drizzle-orm';
 import { db, schema } from './db/index.js';
 import {
   buildTallies,
+  compareTallies,
   countVotes,
   getOfficerMajority,
   getTopCandidates,
@@ -9,6 +10,7 @@ import {
 } from '@officer-election/shared';
 import type {
   Candidate,
+  CloseVotingResult,
   Election,
   ElectionState,
   RoundLogEntry,
@@ -52,6 +54,13 @@ export async function getElectionState(
   let hasVoted = false;
   let voterStatus: { participantId: string; hasVoted: boolean }[] | undefined;
   let result: RoundResult | undefined;
+  let pendingResult: CloseVotingResult | undefined;
+
+  // Every teller reviews the full tally while the round awaits disclosure.
+  // Teller-only: voters must not receive undisclosed tallies.
+  if (pendingRound && participant.role === 'teller') {
+    pendingResult = await getCloseVotingResult(pendingRound, election);
+  }
 
   if (currentRound) {
     const voteRecords = await db.query.voteRecords.findMany({
@@ -93,6 +102,7 @@ export async function getElectionState(
     code: election.code,
     name: election.name,
     bodySize: election.bodySize,
+    allowAbstain: election.allowAbstain,
     createdAt: election.createdAt.toISOString(),
     expiresAt: election.expiresAt.toISOString(),
   };
@@ -142,9 +152,55 @@ export async function getElectionState(
     totalParticipants: activeParticipants.length,
     hasVoted,
     voterStatus,
+    pendingResult,
     result,
     roundLog,
     serverNow: Date.now(),
+  };
+}
+
+// The full, unfiltered tally of a closed round, for the tellers' review before
+// they choose a disclosure level. Teller-only data — never broadcast it.
+export async function getCloseVotingResult(
+  round: typeof schema.rounds.$inferSelect,
+  election: typeof schema.elections.$inferSelect
+): Promise<CloseVotingResult> {
+  const votes = await db.query.votes.findMany({
+    where: eq(schema.votes.roundId, round.id),
+  });
+  const voteCounts = countVotes(votes);
+
+  if (round.electionType === 'by_election') {
+    const candidateRows = await db.query.candidates.findMany({
+      where: eq(schema.candidates.electionId, election.id),
+    });
+    const nameById = new Map(candidateRows.map((c) => [c.id, c.name]));
+    const tallies = buildTallies(voteCounts, nameById);
+    const vacancyCount = election.vacancyCount ?? 1;
+    return {
+      electionType: 'by_election',
+      tallies,
+      totalVotes: votes.length,
+      selection: selectWinners(tallies, vacancyCount),
+      vacancyCount,
+    };
+  }
+
+  const participants = await db.query.participants.findMany({
+    where: eq(schema.participants.electionId, election.id),
+  });
+  const nameById = new Map(participants.map((p) => [p.id, p.name]));
+  const tallies = buildTallies(voteCounts, nameById);
+
+  const majority = getOfficerMajority(voteCounts, election.bodySize);
+
+  return {
+    electionType: 'officer',
+    tallies,
+    totalVotes: votes.length,
+    majorityThreshold: majority.majorityThreshold,
+    hasMajority: majority.hasMajority,
+    bodySize: election.bodySize,
   };
 }
 
@@ -167,12 +223,16 @@ async function getRoundResult(
     const nameById = new Map(candidateRows.map((c) => [c.id, c.name]));
     let tallies = buildTallies(voteCounts, nameById);
     const vacancyCount = election.vacancyCount ?? 1;
-    let selection = selectWinners(tallies, vacancyCount);
+    let selection: WinnerSelection | null = selectWinners(tallies, vacancyCount);
 
-    // Disclosure filtering for non-teller view: limit visible tallies
-    // to the candidates surfaced by the selection. For top_no_count, also
-    // zero out counts on the selection so they don't leak over the wire.
-    if (round.disclosureLevel === 'top' || round.disclosureLevel === 'top_no_count') {
+    // Disclosure filtering (same for every viewer, tellers included): `none`
+    // withholds names and counts; `top`/`top_no_count` limit visible tallies
+    // to the candidates surfaced by the selection, and top_no_count also
+    // zeroes every count so none leak over the wire.
+    if (round.disclosureLevel === 'none') {
+      tallies = [];
+      selection = null;
+    } else if (round.disclosureLevel === 'top' || round.disclosureLevel === 'top_no_count') {
       const visibleIds = new Set<string>();
       if (selection.outcome === 'decisive') {
         for (const w of selection.winners) {
@@ -188,6 +248,7 @@ async function getRoundResult(
       }
       tallies = tallies.filter((t) => t.candidateId !== null && visibleIds.has(t.candidateId));
       if (round.disclosureLevel === 'top_no_count') {
+        tallies = zeroCounts(tallies);
         selection = redactCounts(selection);
       }
     }
@@ -209,9 +270,18 @@ async function getRoundResult(
   // size recounts this round too.
   const majority = getOfficerMajority(voteCounts, election.bodySize);
 
-  // Apply disclosure level - only show top candidates
-  if (round.disclosureLevel === 'top' || round.disclosureLevel === 'top_no_count') {
+  // Apply disclosure level (same for every viewer): `none` withholds the
+  // tally and whether anyone was elected; `top`/`top_no_count` show only the
+  // top names (no abstain row), and top_no_count zeroes their counts.
+  let disclosedMajority: boolean | null = majority.hasMajority;
+  if (round.disclosureLevel === 'none') {
+    tallies = [];
+    disclosedMajority = null;
+  } else if (round.disclosureLevel === 'top' || round.disclosureLevel === 'top_no_count') {
     tallies = getTopCandidates(tallies);
+    if (round.disclosureLevel === 'top_no_count') {
+      tallies = zeroCounts(tallies);
+    }
   }
 
   return {
@@ -219,23 +289,29 @@ async function getRoundResult(
     round: formatRound(round),
     tallies,
     totalVotes: votes.length,
-    hasMajority: majority.hasMajority,
+    hasMajority: disclosedMajority,
     majorityThreshold: majority.majorityThreshold,
   };
+}
+
+// Zero the counts and re-sort: with every count 0, compareTallies orders by
+// name, so the list no longer reveals how the names ranked by votes.
+function zeroCounts(tallies: VoteTally[]): VoteTally[] {
+  return tallies.map((t) => ({ ...t, count: 0 })).sort(compareTallies);
 }
 
 function redactCounts(selection: WinnerSelection): WinnerSelection {
   if (selection.outcome === 'decisive') {
     return {
       outcome: 'decisive',
-      winners: selection.winners.map((w) => ({ ...w, count: 0 })),
+      winners: zeroCounts(selection.winners),
     };
   }
   if (selection.outcome === 'tie') {
     return {
       outcome: 'tie',
-      decisiveWinners: selection.decisiveWinners.map((w) => ({ ...w, count: 0 })),
-      tiedCandidates: selection.tiedCandidates.map((t) => ({ ...t, count: 0 })),
+      decisiveWinners: zeroCounts(selection.decisiveWinners),
+      tiedCandidates: zeroCounts(selection.tiedCandidates),
       seatsContested: selection.seatsContested,
     };
   }

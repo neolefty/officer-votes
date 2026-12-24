@@ -24,6 +24,8 @@ export interface SeedOptions {
   electionType?: 'officer' | 'by_election';
   bodySize?: number;
   vacancyCount?: number;
+  /** Offer the Abstain choice (default true, so ballots can be null). */
+  allowAbstain?: boolean;
   /** By-election roster; `removed: true` soft-deletes the candidate. */
   candidates?: { name: string; removed?: boolean }[];
   /** Start a round in `voting` status (default true). */
@@ -47,6 +49,7 @@ export async function seed(opts: SeedOptions = {}): Promise<Seeded> {
     electionType = 'officer',
     bodySize,
     vacancyCount,
+    allowAbstain = true,
     candidates: candidateSpecs = [],
     startRound = true,
     eligibleCandidateNames,
@@ -61,6 +64,7 @@ export async function seed(opts: SeedOptions = {}): Promise<Seeded> {
     bodySize: bodySize ?? null,
     electionType,
     vacancyCount: electionType === 'by_election' ? (vacancyCount ?? 1) : null,
+    allowAbstain,
     createdAt: now,
     expiresAt: new Date(now.getTime() + 24 * 60 * 60 * 1000),
   });

@@ -8,6 +8,7 @@ export default function Home() {
   const [yourName, setYourName] = useState('');
   const [bodySize, setBodySize] = useState('');
   const [electionType, setElectionType] = useState<ElectionType>('officer');
+  const [allowAbstain, setAllowAbstain] = useState(false);
   const [joinCode, setJoinCode] = useState('');
   const [mode, setMode] = useState<'create' | 'join' | null>(null);
   const [error, setError] = useState('');
@@ -38,6 +39,7 @@ export default function Home() {
         tellerName: yourName.trim(),
         electionType: 'by_election',
         vacancyCount: 1,
+        allowAbstain,
       });
       return;
     }
@@ -47,6 +49,7 @@ export default function Home() {
       tellerName: yourName.trim(),
       electionType: 'officer',
       bodySize: size && size >= 1 && size <= 100 ? size : undefined,
+      allowAbstain,
     });
   };
 
@@ -63,6 +66,7 @@ export default function Home() {
     setYourName('');
     setBodySize('');
     setElectionType('officer');
+    setAllowAbstain(false);
     setJoinCode('');
   };
 
@@ -215,6 +219,20 @@ export default function Home() {
                 </p>
               </div>
             )}
+            <label className="flex items-start gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={allowAbstain}
+                onChange={(e) => setAllowAbstain(e.target.checked)}
+                className="mt-1"
+              />
+              <span className="text-sm">
+                <span className="block font-medium">Allow abstaining</span>
+                <span className="block text-gray-500">
+                  Adds an Abstain choice to each ballot. Without it, a member who prefers not to vote simply doesn&apos;t submit a ballot.
+                </span>
+              </span>
+            </label>
             {error && <p role="alert" className="text-red-600 text-sm">{error}</p>}
             <div className="flex gap-3">
               <button

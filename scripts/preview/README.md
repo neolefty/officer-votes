@@ -64,6 +64,13 @@ drive-by scanners, not determined humans — acceptable for throwaway test
 instances with fake data. The key lives in `/etc/pr-preview/<project>.json`
 on the host, not in the repo.
 
+The cookie is readable by page scripts (not `HttpOnly`) so an app can put the
+key on links it hands out. officer-votes does this for its invite link: the
+"Copy" button in the lobby copies `/e/<code>?pp=<key>`, which opens on a device
+that has never seen the PR comment, while the link shown on screen stays as it
+looks in production. The gate accepts `?pp=` on any path and redirects to the
+same path without the query.
+
 The gate cookie is host-only (no `Domain` attribute), so it unlocks exactly one
 preview and never reaches other previews or other `beechersoftware.com` hosts.
 The reverse isn't enforceable: code running in any preview can set its own

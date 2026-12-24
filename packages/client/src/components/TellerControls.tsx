@@ -8,6 +8,10 @@ import ConfirmDialog from './ConfirmDialog';
 interface TellerControlsProps {
   state: ElectionState;
   onAction: () => void;
+  /** Those tied in a by-election round this teller just shared; opens the
+   *  start-round dialog pre-filled for the re-vote. */
+  runoffRequest: { id: string; name: string }[] | null;
+  onRunoffHandled: () => void;
 }
 
 interface RunoffPrefill {
@@ -15,7 +19,12 @@ interface RunoffPrefill {
   candidateIds: string[];
 }
 
-export default function TellerControls({ state, onAction }: TellerControlsProps) {
+export default function TellerControls({
+  state,
+  onAction,
+  runoffRequest,
+  onRunoffHandled,
+}: TellerControlsProps) {
   const [showStartModal, setShowStartModal] = useState(false);
   const [showEndModal, setShowEndModal] = useState(false);
   // The round the Cancel dialog was opened for, captured at open time so a confirm
@@ -32,28 +41,39 @@ export default function TellerControls({ state, onAction }: TellerControlsProps)
     onError: (err) => setCancelError(err.message),
   });
 
+  // The round in progress: open for voting, or closed and awaiting disclosure.
+  // Either can be cancelled.
   const currentRoundId = state.currentRound?.id ?? null;
-  const confirmingCancel = cancellingRoundId !== null && cancellingRoundId === currentRoundId;
+  const activeRoundId = currentRoundId ?? state.pendingRound?.id ?? null;
+  const confirmingCancel = cancellingRoundId !== null && cancellingRoundId === activeRoundId;
 
-  // Drop the dialog once its round is no longer the open one.
+  // Drop the dialog once its round is no longer the one in progress.
   useEffect(() => {
-    if (cancellingRoundId !== null && cancellingRoundId !== currentRoundId) {
+    if (cancellingRoundId !== null && cancellingRoundId !== activeRoundId) {
       setCancellingRoundId(null);
     }
-  }, [cancellingRoundId, currentRoundId]);
+  }, [cancellingRoundId, activeRoundId]);
+
+  // Another teller closed (or cancelled) the round while this teller had the
+  // End Round confirmation open: nothing left to confirm.
+  useEffect(() => {
+    if (currentRoundId === null) setShowEndModal(false);
+  }, [currentRoundId]);
+
+  useEffect(() => {
+    if (!runoffRequest) return;
+    setRunoffPrefill({
+      candidateIds: runoffRequest.map((t) => t.id),
+      candidateNames: runoffRequest.map((t) => t.name),
+    });
+    setShowStartModal(true);
+    onRunoffHandled();
+  }, [runoffRequest, onRunoffHandled]);
 
   const handleCancel = () => {
     if (cancellingRoundId === null) return;
     cancelMutation.mutate({ roundId: cancellingRoundId });
     setCancellingRoundId(null);
-  };
-
-  const handleTieRunoff = (tied: { id: string; name: string }[]) => {
-    setRunoffPrefill({
-      candidateIds: tied.map((t) => t.id),
-      candidateNames: tied.map((t) => t.name),
-    });
-    setShowStartModal(true);
   };
 
   const handleStartFresh = () => {
@@ -88,7 +108,7 @@ export default function TellerControls({ state, onAction }: TellerControlsProps)
             <>
               <button
                 type="button"
-                onClick={() => setCancellingRoundId(currentRoundId)}
+                onClick={() => setCancellingRoundId(activeRoundId)}
                 disabled={cancelMutation.isPending}
                 className="flex-1 py-3 px-4 bg-gray-200 text-gray-800 rounded-lg font-medium hover:bg-gray-300 transition disabled:opacity-50"
               >
@@ -102,6 +122,15 @@ export default function TellerControls({ state, onAction }: TellerControlsProps)
                 End Round
               </button>
             </>
+          ) : state.pendingRound ? (
+            <button
+              type="button"
+              onClick={() => setCancellingRoundId(activeRoundId)}
+              disabled={cancelMutation.isPending}
+              className="flex-1 py-3 px-4 bg-gray-200 text-gray-800 rounded-lg font-medium hover:bg-gray-300 transition disabled:opacity-50"
+            >
+              Cancel Round
+            </button>
           ) : (
             <button
               type="button"
@@ -138,12 +167,11 @@ export default function TellerControls({ state, onAction }: TellerControlsProps)
         />
       )}
 
-      {showEndModal && (
+      {showEndModal && state.currentRound && (
         <EndRoundModal
           state={state}
           onClose={() => setShowEndModal(false)}
           onSuccess={onAction}
-          onTieRunoff={handleTieRunoff}
         />
       )}
     </>

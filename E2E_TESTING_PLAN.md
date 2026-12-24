@@ -125,9 +125,10 @@ The client has **zero `data-testid` attributes**. Start with
 - **Teller controls:** `Start New Round`; during a round `Cancel Round` /
   `End Round`; in the end modal `End Voting`, then a disclosure step with four
   options (`top` / `top_no_count` / `all` / `none` — labels vary by election
-  type and outcome (`Show elected …`, `Show top recipient(s) …`,
-  `Show those tied …`, each `with count(s)` or `only`), so match a regex like
-  `/^Show (elected|top recipient|those tied)/`, `/Show all results/`,
+  type and outcome (`Show elected …`, `Show those with the most votes, with count`,
+  `Show who was elected only`, `Show those tied …`, each `with count(s)` or
+  `only`), so match a regex like
+  `/^Show (elected|those with the most votes|who was elected|those tied)/`, `/Show all results/`,
   `/Don.t disclose/`) and submit `Share Results`. After a by-election tie the
   start modal's title and submit read `Start Re-vote`.
 - **Code + results:** header shows `Code: <CODE>`; results render in

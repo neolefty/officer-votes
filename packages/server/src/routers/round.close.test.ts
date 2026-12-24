@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { seed, expectTRPCError } from '../test/harness.js';
+import { eq } from 'drizzle-orm';
+import { seed, expectTRPCError, db, schema } from '../test/harness.js';
 import type { Seeded } from '../test/harness.js';
 
 function countFor(result: { tallies: { candidateId: string | null; count: number }[] }, candidateId: string | null) {
@@ -81,5 +82,63 @@ describe('round.closeVoting', () => {
       'NOT_FOUND'
     );
     await expectTRPCError(caller.round.retractVote({ roundId: s.round!.id }), 'NOT_FOUND');
+  });
+});
+
+describe('shared teller review of a closed round', () => {
+  async function seedClosed() {
+    const s = await seed({ voters: 3 });
+    // Promote a voter so the election has a second teller.
+    await db
+      .update(schema.participants)
+      .set({ role: 'teller' })
+      .where(eq(schema.participants.id, s.voters[0].id));
+    const secondTeller = { ...s.voters[0], role: 'teller' as const };
+    await s.callerFor(s.voters[1]).round.vote({ roundId: s.round!.id, candidateId: s.teller.id });
+    await s.callerFor(s.voters[2]).round.vote({ roundId: s.round!.id, candidateId: s.teller.id });
+    const closeResult = await s.callerFor(s.teller).round.closeVoting({ roundId: s.round!.id });
+    return { s, secondTeller, closeResult };
+  }
+
+  it('gives every teller the same tally the closing teller got', async () => {
+    const { s, secondTeller, closeResult } = await seedClosed();
+
+    const state = await s.callerFor(secondTeller).election.get();
+    expect(state.pendingRound?.id).toBe(s.round!.id);
+    expect(state.pendingResult).toEqual(closeResult);
+  });
+
+  it('never sends the undisclosed tally to voters', async () => {
+    const { s } = await seedClosed();
+
+    const state = await s.callerFor(s.voters[1]).election.get();
+    expect(state.pendingRound?.id).toBe(s.round!.id);
+    expect(state.pendingResult).toBeUndefined();
+    expect(state.result).toBeUndefined();
+  });
+
+  it('lets any teller share, and the first disclosure level stands', async () => {
+    const { s, secondTeller } = await seedClosed();
+
+    await s.callerFor(secondTeller).round.end({ roundId: s.round!.id, disclosureLevel: 'top' });
+    // A second teller pressing Share afterwards is a no-op, not an error.
+    await expect(
+      s.callerFor(s.teller).round.end({ roundId: s.round!.id, disclosureLevel: 'all' })
+    ).resolves.toEqual({ success: true });
+
+    const state = await s.callerFor(s.teller).election.get();
+    expect(state.pendingRound).toBeNull();
+    expect(state.pendingResult).toBeUndefined();
+    expect(state.result?.round.disclosureLevel).toBe('top');
+  });
+
+  it('still rejects sharing a round that was cancelled', async () => {
+    const { s, secondTeller } = await seedClosed();
+    await s.callerFor(secondTeller).round.cancel({ roundId: s.round!.id });
+
+    await expectTRPCError(
+      s.callerFor(s.teller).round.end({ roundId: s.round!.id, disclosureLevel: 'top' }),
+      'NOT_FOUND'
+    );
   });
 });

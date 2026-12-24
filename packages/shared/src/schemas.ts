@@ -13,6 +13,8 @@ export const CreateElectionSchema = z.object({
   bodySize: z.number().int().min(1).max(100).optional(),
   electionType: ElectionType.default('officer'),
   vacancyCount: z.number().int().min(1).max(20).optional(),
+  // Offer an Abstain choice on the ballot. Off unless the creator opts in.
+  allowAbstain: z.boolean().default(false),
 });
 
 export const JoinElectionSchema = z.object({

@@ -3,6 +3,7 @@ import { trpc } from '../trpc';
 import type { ElectionState } from '@officer-election/shared';
 import CandidateRoster from './CandidateRoster';
 import ConfirmDialog from './ConfirmDialog';
+import { getCopyUrl } from './inviteLink';
 
 interface LobbyProps {
   state: ElectionState;
@@ -17,7 +18,9 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
   const [editingBodySize, setEditingBodySize] = useState(false);
   const [bodySize, setBodySize] = useState('');
   const [settingAsideId, setSettingAsideId] = useState<string | null>(null);
-  // Last failed participant action (make teller, set aside, restore), shown under the list.
+  const [confirmingStepDown, setConfirmingStepDown] = useState(false);
+  const [promotingId, setPromotingId] = useState<string | null>(null);
+  // Last failed participant action (make teller, step down, set aside, restore), shown under the list.
   const [participantError, setParticipantError] = useState<string | null>(null);
   const participantActionHandlers = {
     onSuccess: () => {
@@ -27,12 +30,11 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
     onError: (err: { message: string }) => setParticipantError(err.message),
   };
   const shareUrl = `${window.location.origin}/e/${state.election.code}`;
+  const copyUrl = getCopyUrl(shareUrl, document.cookie);
 
   const promoteMutation = trpc.election.promoteToTeller.useMutation(participantActionHandlers);
 
-  const stepDownMutation = trpc.election.stepDownAsTeller.useMutation({
-    onSuccess: () => onAction(),
-  });
+  const stepDownMutation = trpc.election.stepDownAsTeller.useMutation(participantActionHandlers);
 
   const updateNameMutation = trpc.election.updateName.useMutation({
     onSuccess: () => {
@@ -71,11 +73,27 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
     if (settingAsideGone) setSettingAsideId(null);
   }, [settingAsideGone]);
 
+  // Same pattern for Make teller: only while I am a teller and they are still a
+  // voter who can be promoted.
+  const promoting = state.participants.find(
+    (p) => isTeller && p.id === promotingId && p.role !== 'teller' && p.disqualifiedAt === null
+  );
+  const promotingGone = promotingId !== null && promoting === undefined;
+  useEffect(() => {
+    if (promotingGone) setPromotingId(null);
+  }, [promotingGone]);
+
   const tellerCount = state.participants.filter((p) => p.role === 'teller').length;
   const canStepDown = isTeller && tellerCount > 1;
 
+  // Forget the step-down request once I can't step down, so the dialog doesn't
+  // reopen on its own when another teller is added later.
+  useEffect(() => {
+    if (!canStepDown) setConfirmingStepDown(false);
+  }, [canStepDown]);
+
   const copyLink = async () => {
-    await navigator.clipboard.writeText(shareUrl);
+    await navigator.clipboard.writeText(copyUrl);
     setShowToast(true);
     setTimeout(() => setShowToast(false), 2000);
   };
@@ -191,20 +209,20 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
                     )}
                     {isMe && isTellerRole && canStepDown && (
                       <button
-                        onClick={() => stepDownMutation.mutate()}
+                        onClick={() => setConfirmingStepDown(true)}
                         disabled={stepDownMutation.isPending}
                         className="text-xs text-gray-500 hover:text-gray-700 disabled:opacity-50 py-2 px-3 sm:py-0 sm:px-0 bg-gray-100 sm:bg-transparent rounded-lg sm:rounded-none hover:bg-gray-200 sm:hover:bg-transparent"
                       >
-                        Step Down as Teller
+                        Step down as teller
                       </button>
                     )}
                     {!isTellerRole && isTeller && !isDisqualified && (
                       <button
-                        onClick={() => promoteMutation.mutate({ participantId: p.id })}
+                        onClick={() => setPromotingId(p.id)}
                         disabled={promoteMutation.isPending}
                         className="text-xs text-blue-600 hover:text-blue-800 disabled:opacity-50 py-2 px-3 sm:py-0 sm:px-0 bg-blue-50 sm:bg-transparent rounded-lg sm:rounded-none hover:bg-blue-100 sm:hover:bg-transparent"
                       >
-                        Make Teller
+                        Make teller
                       </button>
                     )}
                     {!isTellerRole && isTeller && !isMe && (
@@ -338,6 +356,37 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
           {settingAsideHasVoted
             ? 'Their ballot in this round will be withdrawn. If restored, they can vote again.'
             : 'They won\u2019t take part in voting until restored. You can restore them at any time.'}
+        </ConfirmDialog>
+      )}
+
+      {promoting && (
+        <ConfirmDialog
+          title={`Make ${promoting.name} a teller?`}
+          confirmLabel="Make teller"
+          onCancel={() => setPromotingId(null)}
+          onConfirm={() => {
+            promoteMutation.mutate({ participantId: promoting.id });
+            setPromotingId(null);
+          }}
+        >
+          They&rsquo;ll be able to run rounds, see who has voted, and set aside or restore
+          participants. Afterward, only they can undo this, by stepping down.
+        </ConfirmDialog>
+      )}
+
+      {/* Gated on canStepDown so the dialog closes at once if I become the only teller. */}
+      {confirmingStepDown && canStepDown && (
+        <ConfirmDialog
+          title="Step down as teller?"
+          confirmLabel="Step down"
+          onCancel={() => setConfirmingStepDown(false)}
+          onConfirm={() => {
+            stepDownMutation.mutate();
+            setConfirmingStepDown(false);
+          }}
+        >
+          You&rsquo;ll stay in the election as a voter. Another teller can make you a teller again
+          if needed.
         </ConfirmDialog>
       )}
 

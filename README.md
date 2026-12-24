@@ -65,7 +65,7 @@ packages/
 
 ### Voting Process
 1. **Teller starts a round** - Specifies the office being voted on
-2. **Participants vote** - Select a candidate or abstain
+2. **Participants vote** - Select a name (or abstain, if the election allows it)
 3. **Teller ends voting** - Sees private results
 4. **Teller discloses results** - Chooses what to share with participants
 
