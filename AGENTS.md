@@ -29,8 +29,8 @@ SQLite in dev, Turso in prod.
 
 - Import shared types/schemas from `@officer-election/shared`; don't redefine them locally.
 - Pure vote-counting logic lives in `packages/shared/src/voting.ts` (`countVotes`,
-  `buildTallies`, `hasMajority`, `getMajorityThreshold`, `getTopCandidates`, `selectWinners`),
-  unit-tested in `voting.test.ts`. The server re-exports these via `src/utils.ts`.
+  `buildTallies`, `getOfficerMajority`, `getTopCandidates`, `selectWinners`), unit-tested in
+  `voting.test.ts`. Decide officer majority only through `getOfficerMajority`.
 - tRPC routers are in `packages/server/src/routers/`. Auth tiers (`src/trpc.ts`):
   `publicProcedure`, `authedProcedure` (any participant), `tellerProcedure` (teller-only).
   Pick the right tier for every procedure.

@@ -82,7 +82,7 @@ describe('body size changes recount past rounds', () => {
     expect(after.logged.majorityThreshold).toBe(2);
   });
 
-  it('the top_no_count check at reveal uses the body size as corrected during review', async () => {
+  it('the review and the top_no_count check use the body size as corrected during review', async () => {
     // No body size: 3 of 3 votes cast is a majority at close.
     const s = await seed({ voters: 3 });
     const teller = s.callerFor(s.teller);
@@ -92,10 +92,12 @@ describe('body size changes recount past rounds', () => {
     expect(review.hasMajority).toBe(true);
 
     // A second teller sets the body size to 9 while the round is under review.
-    // The first teller's review is now stale; the reveal goes by the current
-    // value, so "elected, without counts" is refused and other levels work.
+    // The review every teller refetches is recounted, and the reveal agrees with
+    // it: "elected, without counts" is refused and other levels work.
     await teller.election.setBodySize({ bodySize: 9 });
     const tellerNow = await freshCaller(s, s.teller);
+    const { pendingResult } = await tellerNow.election.get();
+    expect(pendingResult).toMatchObject({ hasMajority: false, majorityThreshold: 5, bodySize: 9 });
     await expect(
       tellerNow.round.end({ roundId: s.round!.id, disclosureLevel: 'top_no_count' })
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
@@ -121,7 +123,7 @@ describe('abstentions and the top_no_count check', () => {
     if (review.electionType !== 'officer') throw new Error('expected officer');
     expect(review.hasMajority).toBe(false);
 
-    // The reveal check agrees with the review (it used to count abstentions).
+    // The reveal check agrees with the review.
     await expect(
       teller.round.end({ roundId: s.round!.id, disclosureLevel: 'top_no_count' })
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });

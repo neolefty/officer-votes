@@ -14,8 +14,8 @@ base was in effect when the round was closed or revealed.
 So when a teller changes the body size, finished rounds are recounted:
 
 1. Body size is set to 5. Three members vote for Alice in the round for Chair.
-2. The teller closes voting, sees "Majority" (3 of 5; 3 needed), and reveals with "Show top
-   recipient(s) only" (`top_no_count`).
+2. The teller closes voting, sees "Majority" (3 of 5; 3 needed), and reveals with "Show who
+   was elected only" (`top_no_count`).
 3. Everyone's Latest screen shows **Elected: Alice**, "Majority achieved".
 4. The teller corrects the body size to 9 on the Participants tab.
 5. Every client refetches. The round now reads **Most votes: Alice**, "No majority yet
@@ -44,20 +44,18 @@ proposal to store the base on the round when voting closes. The owner decided ag
 
 - **One rule, one place.** `getOfficerMajority(voteCounts, bodySize)` in
   `packages/shared/src/voting.ts` returns the base, the top count for a name, whether there is a
-  majority, and the threshold. The teller's review (`round.closeVoting`), the `top_no_count`
-  check (`round.end`) and every displayed result (`getRoundResult` in
-  `packages/server/src/utils.ts`) all call it. Before, each had its own copy of the rule.
-- **Abstentions no longer count toward the `top_no_count` check.** The copy in `round.end` took
-  the highest count including abstentions, while the review and the displayed result excluded
-  them. With 3 abstentions and 2 votes for one name out of 5, a direct API call could reveal
-  "elected, without counts" with no majority. The UI never offered this, because it follows the
-  review. The shared helper excludes abstentions everywhere.
+  majority, and the threshold. The tellers' review (`getCloseVotingResult`), every displayed
+  result (`getRoundResult`, both in `packages/server/src/utils.ts`) and the `top_no_count` check
+  (`round.end`) all call it. Before, each had its own copy of the rule.
+- **Abstentions never count toward a majority.** The three copies had drifted on this once
+  (`round.end` counted abstentions until 4f53783 fixed it on main). The shared helper keeps them
+  from drifting again.
 - **Hint under Number of Members** (`packages/client/src/components/Lobby.tsx`): *"Changing this
   recounts every round in this election, including rounds already announced."*
 - **Tests.** `packages/server/src/routers/round.body-size-history.test.ts` pins the live
   behaviour: a correction recounts a revealed round, setting the value back restores it,
-  clearing the value recounts against votes cast, and the reveal check uses the value as
-  corrected during review. It also covers the abstention case. `voting.test.ts` covers the
+  clearing the value recounts against votes cast, and both the tellers' review and the reveal
+  check use the value as corrected during review. It also covers the abstention case. `voting.test.ts` covers the
   helper.
 
 ## Known consequences, left as they are
@@ -65,12 +63,13 @@ proposal to store the base on the round when voting closes. The owner decided ag
 - **A name shown without counts and without a majority.** After a correction, a `top_no_count`
   round reads "Most votes: Alice" with no counts. That is a disclosure state the teller did not
   pick at reveal, but the teller made the correction and can explain it to the assembly.
-- **Stale review when a second teller edits mid-review.** The review a teller sees is computed
-  at close and held in the open modal. If another teller changes the body size before the
-  reveal, the modal can offer "Show top recipient(s) only" and the server refuses it (or the
-  reverse), with a message that states the base it used. A single teller cannot hit this: the
-  modal blocks the Participants tab. If it ever matters, have the modal refetch on
-  `election_updated`.
+- **A disclosure choice can outlive a mid-review edit.** The review itself stays current: it is
+  part of election state (`pendingResult`), which every client refetches on `election_updated`.
+  But the option a teller has selected is local to their screen. If "Show who was elected only"
+  is selected and another teller's edit removes the majority, the option is grayed out yet stays
+  selected, and pressing Share is refused with a message that states the base used. The teller
+  then picks another option. Nothing switches it for them, because the other options show counts
+  or nothing at all.
 - **Setting a body size for the first time mid-election** also recounts earlier rounds, which
   were counted against votes cast until then. This is consistent with "the body always had N
   members and it had not been entered yet", but it is the largest change a single edit can make.
