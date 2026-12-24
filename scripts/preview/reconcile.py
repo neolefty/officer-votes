@@ -219,12 +219,14 @@ def remove_preview(cfg: Config, pr: int) -> None:
 
 # ---------------------------------------------------------------- caddy
 
+# The gate cookie is deliberately not HttpOnly: the app reads it so links it
+# hands out (e.g. an invite link) can carry ?pp=<key> and open on other devices.
 CADDY_TMPL = """\
 # managed by pr-preview reconciler -- do not edit (regenerated each deploy)
 {host} {{
 \t@withkey query pp={key}
 \thandle @withkey {{
-\t\theader +Set-Cookie "pp={key}; Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Lax"
+\t\theader +Set-Cookie "pp={key}; Path=/; Max-Age=2592000; Secure; SameSite=Lax"
 \t\tredir * {{path}}
 \t}}
 \t@unlocked header_regexp Cookie pp={key}
