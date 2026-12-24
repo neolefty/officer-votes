@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { trpc } from '../trpc';
 import type { CloseVotingResult, DisclosureLevel, Round } from '@officer-election/shared';
+import { createLatestSaver } from '../hooks/latestSaver';
 import { isDisclosureAvailable } from '../pages/selectView';
 
 interface TellerReviewProps {
@@ -8,7 +9,7 @@ interface TellerReviewProps {
   results: CloseVotingResult;
   /** The option highlighted for every teller (from server state). */
   selectedDisclosure: DisclosureLevel;
-  /** Called after any share attempt settles, so the parent can refetch state. */
+  /** Called after any pick or share attempt settles, so the parent can refetch state. */
   onAction: () => void;
   /** Called when this teller shared a by-election tie, so the parent can open
    *  the start-round dialog pre-filled for the re-vote. */
@@ -32,22 +33,34 @@ export default function TellerReview({
   const [error, setError] = useState<string | null>(null);
   const utils = trpc.useUtils();
 
-  // The highlight lives in the election state, so show this teller's pick
-  // there right away; the refetch that follows (ours, or the one every teller
-  // runs on the SSE event) settles on whatever the server holds.
-  const selectMutation = trpc.round.selectDisclosure.useMutation({
-    onMutate: ({ disclosureLevel }) => {
-      utils.election.get.setData(undefined, (old) =>
-        old ? { ...old, pendingDisclosure: disclosureLevel } : old
-      );
-    },
-    onSettled: () => onAction(),
-  });
+  const { mutateAsync: savePick } = trpc.round.selectDisclosure.useMutation();
+
+  // This teller's newest pick until the server has it. It outranks the election
+  // state, so a refetch that was already under way can't move the highlight
+  // (and what Share sends) back to an earlier option.
+  const [unsavedPick, setUnsavedPick] = useState<DisclosureLevel | null>(null);
+  const highlighted = unsavedPick ?? selectedDisclosure;
+
+  // Created once: the component is keyed by round, so `round.id` can't change.
+  const [pickDisclosure] = useState(() =>
+    createLatestSaver<DisclosureLevel>(async (disclosureLevel) => {
+      setError(null);
+      try {
+        await savePick({ roundId: round.id, disclosureLevel });
+        utils.election.get.setData(undefined, (old) =>
+          old?.pendingRound?.id === round.id ? { ...old, pendingDisclosure: disclosureLevel } : old
+        );
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Could not save your choice');
+      } finally {
+        // Settle on whatever the server holds; another teller may have picked since.
+        onAction();
+      }
+    }, setUnsavedPick)
+  );
 
   const handleSelect = (level: DisclosureLevel) => {
-    if (level === selectedDisclosure) return;
-    setError(null);
-    selectMutation.mutate({ roundId: round.id, disclosureLevel: level });
+    if (level !== highlighted) void pickDisclosure(level);
   };
 
   const endMutation = trpc.round.end.useMutation({
@@ -92,7 +105,7 @@ export default function TellerReview({
       </p>
 
       <DisclosureOptions
-        selectedDisclosure={selectedDisclosure}
+        selectedDisclosure={highlighted}
         results={results}
         onSelect={handleSelect}
       />
@@ -101,7 +114,7 @@ export default function TellerReview({
         type="button"
         onClick={() => {
           setError(null);
-          endMutation.mutate({ roundId: round.id, disclosureLevel: selectedDisclosure });
+          endMutation.mutate({ roundId: round.id, disclosureLevel: highlighted });
         }}
         disabled={endMutation.isPending}
         className="w-full mt-4 py-3 px-4 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
