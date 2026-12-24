@@ -167,7 +167,7 @@ change, much less brittle. Not a blocker for a first pass.
 None exists. Add `.github/workflows/test.yml`. Two jobs so unit/integration
 feedback is fast and independent of browsers:
 
-- **Common:** `pnpm/action-setup`, `actions/setup-node@v4` (node 20, pnpm
+- **Common:** `pnpm/action-setup`, `actions/setup-node@v4` (node from `.nvmrc`, pnpm
   cache), `pnpm install --frozen-lockfile`, `pnpm build` (builds the `shared`
   types server/client import, and the client bundle the prod server serves).
 - **Job `unit`:** `pnpm test` (Tier 1 + the existing `voting.test.ts`).
