@@ -23,12 +23,13 @@ export type MainView =
   | { kind: 'ballot'; round: Round; mode: 'vote' | 'change' }
   | { kind: 'waiting'; round: Round }
   // Voting has closed: a teller reviews the full tally and chooses what to share.
-  // `selectedDisclosure` is the option highlighted on every teller's screen.
+  // `selectedDisclosure` is the option highlighted on every teller's screen, or
+  // null when a teller has to choose again.
   | {
       kind: 'teller_review';
       round: Round;
       results: CloseVotingResult;
-      selectedDisclosure: DisclosureLevel;
+      selectedDisclosure: DisclosureLevel | null;
     }
   // Voting has closed but the tellers have not yet shared the results.
   | { kind: 'preparing_results'; round: Round }
@@ -102,12 +103,16 @@ export function isDisclosureAvailable(results: CloseVotingResult, level: Disclos
  * last picked, or a default until anyone has. Officer default = announce who
  * was elected when there is a majority, otherwise most votes with counts;
  * by-election default = with counts.
+ *
+ * Null when the pick is no longer available, because a body size change removed
+ * the majority. Falling back to another option could reveal more than the
+ * tellers chose, so one of them has to choose again.
  */
 export function selectDisclosure(
   results: CloseVotingResult,
   picked: DisclosureLevel | null | undefined
-): DisclosureLevel {
-  if (picked && isDisclosureAvailable(results, picked)) return picked;
+): DisclosureLevel | null {
+  if (picked) return isDisclosureAvailable(results, picked) ? picked : null;
   if (results.electionType === 'officer') {
     return results.hasMajority ? 'top_no_count' : 'top';
   }

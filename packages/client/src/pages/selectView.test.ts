@@ -274,7 +274,7 @@ describe('selectDisclosure', () => {
     expect(selectDisclosure(byElection, 'top_no_count')).toBe('top_no_count');
   });
 
-  it('ignores a pick that an officer round without a majority cannot share', () => {
-    expect(selectDisclosure(noMajority, 'top_no_count')).toBe('top');
+  it('highlights nothing when the pick needs a majority the round no longer has', () => {
+    expect(selectDisclosure(noMajority, 'top_no_count')).toBeNull();
   });
 });

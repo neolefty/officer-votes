@@ -209,6 +209,53 @@ describe('shared teller review of a closed round', () => {
     });
   });
 
+  // seedClosed gives one name 2 of 2 votes: a majority until the body size is 9.
+  describe('the highlighted option when the body size changes', () => {
+    async function setBodySize(s: Seeded, bodySize: number | null) {
+      await s.callerFor(s.teller).election.setBodySize({ bodySize });
+      const [election] = await db
+        .select()
+        .from(schema.elections)
+        .where(eq(schema.elections.id, s.election.id));
+      // Callers read this object, as a real request reads the row afresh.
+      Object.assign(s.election, election);
+    }
+    const pendingFor = async (s: Seeded, who: Seeded['teller']) =>
+      (await s.callerFor(who).election.get()).pendingDisclosure;
+
+    it('keeps the default as the pick when the majority is lost, for every teller', async () => {
+      const { s, secondTeller } = await seedClosed();
+      await setBodySize(s, 9);
+
+      expect(await pendingFor(s, s.teller)).toBe('top_no_count');
+      expect(await pendingFor(s, secondTeller)).toBe('top_no_count');
+      expect(await pendingFor(s, s.voters[1])).toBeUndefined();
+    });
+
+    it('stays unset while the majority stands', async () => {
+      const { s } = await seedClosed();
+      await setBodySize(s, 3);
+      expect(await pendingFor(s, s.teller)).toBeNull();
+    });
+
+    it('stays unset when there was no majority to lose', async () => {
+      const s = await seed({ voters: 3, bodySize: 9 });
+      await s.callerFor(s.voters[0]).round.vote({ roundId: s.round!.id, candidateId: s.teller.id });
+      await s.callerFor(s.teller).round.closeVoting({ roundId: s.round!.id });
+      await setBodySize(s, 7);
+      expect(await pendingFor(s, s.teller)).toBeNull();
+    });
+
+    it("leaves a teller's own pick alone", async () => {
+      const { s } = await seedClosed();
+      await s
+        .callerFor(s.teller)
+        .round.selectDisclosure({ roundId: s.round!.id, disclosureLevel: 'none' });
+      await setBodySize(s, 9);
+      expect(await pendingFor(s, s.teller)).toBe('none');
+    });
+  });
+
   it('still rejects sharing a round that was cancelled', async () => {
     const { s, secondTeller } = await seedClosed();
     await s.callerFor(secondTeller).round.cancel({ roundId: s.round!.id });

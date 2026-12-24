@@ -3,12 +3,14 @@ import { trpc } from '../trpc';
 import type { CloseVotingResult, DisclosureLevel, Round } from '@officer-election/shared';
 import { createLatestSaver } from '../hooks/latestSaver';
 import { isDisclosureAvailable } from '../pages/selectView';
+import { getShareLabel } from './shareLabel';
 
 interface TellerReviewProps {
   round: Round;
   results: CloseVotingResult;
-  /** The option highlighted for every teller (from server state). */
-  selectedDisclosure: DisclosureLevel;
+  /** The option highlighted for every teller (from server state); null when a
+   *  teller has to choose again. */
+  selectedDisclosure: DisclosureLevel | null;
   /** Called after any pick or share attempt settles, so the parent can refetch state. */
   onAction: () => void;
   /** Called when this teller shared a by-election tie, so the parent can open
@@ -39,7 +41,9 @@ export default function TellerReview({
   // state, so a refetch that was already under way can't move the highlight
   // (and what Share sends) back to an earlier option.
   const [unsavedPick, setUnsavedPick] = useState<DisclosureLevel | null>(null);
-  const highlighted = unsavedPick ?? selectedDisclosure;
+  const picked = unsavedPick ?? selectedDisclosure;
+  // The majority can disappear while a pick is being saved.
+  const highlighted = picked && isDisclosureAvailable(results, picked) ? picked : null;
 
   // Created once: the component is keyed by round, so `round.id` can't change.
   const [pickDisclosure] = useState(() =>
@@ -110,16 +114,24 @@ export default function TellerReview({
         onSelect={handleSelect}
       />
 
+      {highlighted === null && (
+        <p role="status" className="text-sm text-amber-700 mt-4">
+          The option chosen before needs a majority, and this round no longer has one. Please choose
+          another option.
+        </p>
+      )}
+
       <button
         type="button"
         onClick={() => {
+          if (highlighted === null) return;
           setError(null);
           endMutation.mutate({ roundId: round.id, disclosureLevel: highlighted });
         }}
-        disabled={endMutation.isPending}
+        disabled={endMutation.isPending || highlighted === null}
         className="w-full mt-4 py-3 px-4 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
       >
-        {endMutation.isPending ? 'Sharing...' : 'Share Results'}
+        {endMutation.isPending ? 'Sharing...' : getShareLabel(results, highlighted)}
       </button>
     </div>
   );
@@ -318,7 +330,7 @@ function DisclosureOptions({
   results,
   onSelect,
 }: {
-  selectedDisclosure: DisclosureLevel;
+  selectedDisclosure: DisclosureLevel | null;
   results: CloseVotingResult;
   onSelect: (level: DisclosureLevel) => void;
 }) {
