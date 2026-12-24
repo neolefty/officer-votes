@@ -240,6 +240,23 @@ describe('by-election re-vote for the last vacancy', () => {
     expect(findKeyPaths(state, 'participantId')).toEqual([]);
   });
 
+  it('rejects a re-vote without a vacancy count when the election has several', async () => {
+    const s = await setup(3);
+    const eligibleCandidateIds = [idOf(s, 'C'), idOf(s, 'D')];
+    await expectTRPCError(
+      s.callerFor(s.teller).round.start({ office: 'Re-vote', eligibleCandidateIds }),
+      'BAD_REQUEST'
+    );
+    expect(await db.query.rounds.findMany({ where: eq(schema.rounds.electionId, s.election.id) })).toEqual([]);
+  });
+
+  it('a re-vote without a vacancy count fills the only vacancy of a one-vacancy election', async () => {
+    const s = await setup(1);
+    const revote = await runRound(s, ['C', 'C', 'C', 'D', 'D'], { eligible: ['C', 'D'] });
+    expect(revote.review.vacancyCount).toBe(1);
+    expect(elected(revote.review.selection)).toEqual(['C']);
+  });
+
   it('rejects a vacancy count on an officer round', async () => {
     const s = await seed({ startRound: false });
     await expectTRPCError(

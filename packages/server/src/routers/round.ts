@@ -209,6 +209,20 @@ export const roundRouter = router({
           message: 'A vacancy count is only valid for by-elections',
         });
       }
+      // A re-vote fills only the vacancies still open, so with several vacancies
+      // the election's total is the wrong default (e.g. from a page loaded
+      // before re-votes carried a count). With one vacancy there is no ambiguity.
+      if (
+        eligibleCandidateIds &&
+        input.vacancyCount === undefined &&
+        (ctx.election.vacancyCount ?? 1) > 1
+      ) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message:
+            'This re-vote is missing the number of vacancies to fill. Please reload the page and try again.',
+        });
+      }
       const vacancyCount = input.vacancyCount ?? null;
 
       const roundId = nanoid();
