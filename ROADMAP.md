@@ -30,6 +30,9 @@ doc (or here, if it has none) and commit it, rather than leaving a separate hand
   `packages/client/src/components/Lobby.tsx`.
 - **Round ordering.** `rounds.createdAt` is stored to the second, so two rounds started in the
   same second have no defined order, and "current round" and "latest result" depend on it.
+- **Number of Members hint.** The create form says a blank field counts a majority against votes
+  cast, but not that officers need a majority of the full membership. Add that, and keep the field
+  optional. `packages/client/src/pages/Home.tsx`.
 - **Accessibility basics.** Keep focus inside open dialogs, return it on close, announce vote
   counts, and respect reduced motion. [Checklist](ACCESSIBILITY.md#known-issues--todo)
 - **Google sign-in (Phase 5).** Optional, so people can return on another device without a
