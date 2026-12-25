@@ -11,3 +11,5 @@ dist/
 .pnpmrc.json
 prompt.txt
 __pycache__/
+.claude/worktrees/
+.claude/settings.local.json
