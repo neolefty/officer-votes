@@ -404,6 +404,7 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
           electionName={state.election.name}
           code={state.election.code}
           shareUrl={shareUrl}
+          qrUrl={copyUrl}
           onClose={() => {
             setShowQr(false);
             qrButtonRef.current?.focus();

@@ -4,7 +4,10 @@ import { QRCodeSVG } from 'qrcode.react';
 interface InviteQrScreenProps {
   electionName: string;
   code: string;
+  /** The link as shown on screen. */
   shareUrl: string;
+  /** The link the code encodes; on a PR preview it also carries the preview key. */
+  qrUrl: string;
   onClose: () => void;
 }
 
@@ -36,9 +39,10 @@ export function QrIcon({ className = 'w-4 h-4' }: { className?: string }) {
 /**
  * Full-screen invite code, sized to be scanned from a held-up phone or a
  * projector. Always black on white with a quiet margin so cameras read it
- * reliably. The link carries only the election code, so it is safe to display.
+ * reliably. In production the link carries only the election code, so it is safe
+ * to display.
  */
-export default function InviteQrScreen({ electionName, code, shareUrl, onClose }: InviteQrScreenProps) {
+export default function InviteQrScreen({ electionName, code, shareUrl, qrUrl, onClose }: InviteQrScreenProps) {
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
 
@@ -73,7 +77,7 @@ export default function InviteQrScreen({ electionName, code, shareUrl, onClose }
 
         <div style={{ width: 'min(88vw, 58vh)', height: 'min(88vw, 58vh)' }}>
           <QRCodeSVG
-            value={shareUrl}
+            value={qrUrl}
             level="M"
             marginSize={4}
             bgColor="#ffffff"
