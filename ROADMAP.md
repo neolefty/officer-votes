@@ -55,6 +55,11 @@ Not committed to; each has open questions.
   [Design](IN_APP_GUIDANCE_PLAN.md)
 - **Minority provision for ties.** Resolve a tie without a re-vote when exactly one of those
   tied belongs to a minority. [Exploration](MINORITY_TIEBREAK_DESIGN.md)
+- **More votes cast than the body size.** Should majority then be counted against the votes cast
+  instead? Today the base stays the body size, so with size 3 and votes 2-1-1-1, the name with 2
+  of 5 votes is shown as elected, and a 2-2 tie reads "No majority yet (2 needed)". Should
+  tellers also be told that the numbers don't match? `getOfficerMajority` in
+  `packages/shared/src/voting.ts`.
 - **By-elections with several vacancies.** The server accepts up to 20, but the create form
   always sends 1.
 - **Adding many names at once** to a by-election's Eligible Members list.
