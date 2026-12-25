@@ -63,7 +63,7 @@ packages/
 
 ### Two Election Modes
 - **Officer election** - Elect officers (Chair, Secretary, etc.) from the assembly. Any participant who has joined can be voted for, and a majority is required: more than half of the body size if set, otherwise of the votes cast. Without a majority the result reads "Most votes" rather than "Elected", and the teller can start another round.
-- **By-election (fill a vacancy)** - Voters choose from the **Eligible Members** list, which tellers manage: add, rename, or remove names, even while voting is open. Those with the most votes are elected, up to the number of vacancies (elections created in the app currently have one). No majority is needed. If a tie leaves a vacancy unfilled, the teller is offered a **re-vote** limited to the tied names.
+- **By-election (fill a vacancy)** - Voters choose from the **Eligible Members** list, which tellers manage: add, rename, or remove names, even while voting is open. Those with the most votes are elected, up to the number of vacancies, which you set when creating the election; each ballot is for one name. No majority is needed. If a tie leaves a vacancy unfilled, the teller is offered a **re-vote** limited to the tied names.
 
 ### Creating an Election
 1. Go to the home page

@@ -55,6 +55,6 @@ Not committed to; each has open questions.
   [Design](IN_APP_GUIDANCE_PLAN.md)
 - **Minority provision for ties.** Resolve a tie without a re-vote when exactly one of those
   tied belongs to a minority. [Exploration](MINORITY_TIEBREAK_DESIGN.md)
-- **By-elections with several vacancies.** The server accepts up to 20, but the create form
-  always sends 1.
+- **Ballots with several names.** With several vacancies, each ballot still holds one name.
+  Decide whether voters should name as many people as there are vacancies.
 - **Adding many names at once** to a by-election's Eligible Members list.

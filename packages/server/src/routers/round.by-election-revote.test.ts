@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { seed, findKeyPaths, expectTRPCError, db, schema } from '../test/harness.js';
+import { seed, unauthedCaller, findKeyPaths, expectTRPCError, db, schema } from '../test/harness.js';
 import type { Seeded } from '../test/harness.js';
 import type { CloseVotingResult, RoundResult, WinnerSelection } from '@officer-election/shared';
 
@@ -263,5 +263,19 @@ describe('by-election re-vote for the last vacancy', () => {
       s.callerFor(s.teller).round.start({ office: 'Chair', vacancyCount: 1 }),
       'BAD_REQUEST'
     );
+  });
+});
+
+describe('election.create with several vacancies', () => {
+  const input = { name: 'By-election', tellerName: 'Teller', electionType: 'by_election' as const };
+
+  it('stores the number of vacancies', async () => {
+    const { code } = await unauthedCaller().election.create({ ...input, vacancyCount: 3 });
+    const election = await db.query.elections.findFirst({ where: eq(schema.elections.code, code) });
+    expect(election?.vacancyCount).toBe(3);
+  });
+
+  it.each([0, 21, 1.5])('rejects %s vacancies', async (vacancyCount) => {
+    await expectTRPCError(unauthedCaller().election.create({ ...input, vacancyCount }), 'BAD_REQUEST');
   });
 });

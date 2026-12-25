@@ -9,7 +9,7 @@ import VotingRound from '../components/VotingRound';
 import RoundResults from '../components/RoundResults';
 import TellerControls from '../components/TellerControls';
 import TellerReview from '../components/TellerReview';
-import type { RunoffRequest } from '../components/TellerReview';
+import type { RevoteRequest } from '../components/outstandingRevote';
 import ElectionLog from '../components/ElectionLog';
 import ClosingTimeBanner from '../components/ClosingTimeBanner';
 import { useClosingTime } from '../hooks/useClosingTime';
@@ -21,7 +21,13 @@ export default function Election() {
   const [showLog, setShowLog] = useState(false);
   const [showLobby, setShowLobby] = useState(false);
   const [changing, setChanging] = useState(false);
-  const [runoffRequest, setRunoffRequest] = useState<RunoffRequest | null>(null);
+  const [runoffRequest, setRunoffRequest] = useState<RevoteRequest | null>(null);
+  // Kept after the dialog opens: under `none` this page alone knows of the tie.
+  const [sharedTie, setSharedTie] = useState<RevoteRequest | null>(null);
+  const handleTieRunoff = useCallback((request: RevoteRequest) => {
+    setRunoffRequest(request);
+    setSharedTie(request);
+  }, []);
   const clearRunoffRequest = useCallback(() => setRunoffRequest(null), []);
 
   const hasToken = !!getToken();
@@ -204,7 +210,7 @@ export default function Election() {
             round={main.round}
             results={main.results}
             onAction={() => refetch()}
-            onTieRunoff={setRunoffRequest}
+            onTieRunoff={handleTieRunoff}
           />
         ) : main.kind === 'preparing_results' ? (
           <WaitingForDisclosure round={main.round} />
@@ -218,6 +224,7 @@ export default function Election() {
           state={state}
           onAction={() => refetch()}
           runoffRequest={runoffRequest}
+          sharedTie={sharedTie}
           onRunoffHandled={clearRunoffRequest}
         />
       )}

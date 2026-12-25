@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { trpc } from '../trpc';
+import { getRoundVacancyCount } from '@officer-election/shared';
 import type { ElectionState, Round } from '@officer-election/shared';
 import { getCandidateOptions } from './candidateOptions';
+import { formatVacancies } from './formatVacancies';
 
 interface VotingRoundProps {
   state: ElectionState;
@@ -38,6 +40,10 @@ export default function VotingRound({
   const isRunoff =
     isByElection && round.eligibleCandidateIds && round.eligibleCandidateIds.length > 0;
 
+  const vacancyCount = isByElection
+    ? getRoundVacancyCount(round.vacancyCount, state.election.vacancyCount)
+    : 1;
+
   const handleVote = () => {
     if (!isAbstain && !selected) return;
     activeMutation.mutate({
@@ -71,6 +77,11 @@ export default function VotingRound({
         {round.description && (
           <p className="text-gray-600" id="vote-description">
             {round.description}
+          </p>
+        )}
+        {vacancyCount > 1 && (
+          <p className="text-gray-600">
+            Filling {formatVacancies(vacancyCount)}. Choose one name.
           </p>
         )}
         {isRunoff && (
