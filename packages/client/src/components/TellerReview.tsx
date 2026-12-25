@@ -1,36 +1,71 @@
 import { useState } from 'react';
 import { trpc } from '../trpc';
 import type { CloseVotingResult, DisclosureLevel, Round } from '@officer-election/shared';
+import { createLatestSaver } from '../hooks/latestSaver';
+import { isDisclosureAvailable } from '../pages/selectView';
+import { getShareLabel } from './shareLabel';
 
 interface TellerReviewProps {
   round: Round;
   results: CloseVotingResult;
-  /** Called after any share attempt settles, so the parent can refetch state. */
+  /** The option highlighted for every teller (from server state); null when a
+   *  teller has to choose again. */
+  selectedDisclosure: DisclosureLevel | null;
+  /** Called after any pick or share attempt settles, so the parent can refetch state. */
   onAction: () => void;
   /** Called when this teller shared a by-election tie, so the parent can open
    *  the start-round dialog pre-filled for the re-vote. */
   onTieRunoff: (tied: { id: string; name: string }[]) => void;
 }
 
-// Default disclosure: officer = clean announce when majority; by-election = top with counts.
-function defaultDisclosure(results: CloseVotingResult): DisclosureLevel {
-  if (results.electionType === 'officer') {
-    return results.hasMajority ? 'top_no_count' : 'top';
-  }
-  return 'top';
-}
-
 /**
  * What every teller sees while a round is closed but not yet shared: the full
- * tally and the disclosure choice. The selection is local to each teller; the
- * first teller to press Share decides, and everyone moves on to the shared
- * results together. Mount with `key={round.id}` so state resets per round.
+ * tally and the disclosure choice. The highlighted option is shared: when one
+ * teller picks, every teller's screen follows. The first teller to press Share
+ * decides, and everyone moves on to the shared results together. Mount with
+ * `key={round.id}` so state resets per round.
  */
-export default function TellerReview({ round, results, onAction, onTieRunoff }: TellerReviewProps) {
-  const [selectedDisclosure, setSelectedDisclosure] = useState<DisclosureLevel>(() =>
-    defaultDisclosure(results)
-  );
+export default function TellerReview({
+  round,
+  results,
+  selectedDisclosure,
+  onAction,
+  onTieRunoff,
+}: TellerReviewProps) {
   const [error, setError] = useState<string | null>(null);
+  const utils = trpc.useUtils();
+
+  const { mutateAsync: savePick } = trpc.round.selectDisclosure.useMutation();
+
+  // This teller's newest pick until the server has it. It outranks the election
+  // state, so a refetch that was already under way can't move the highlight
+  // (and what Share sends) back to an earlier option.
+  const [unsavedPick, setUnsavedPick] = useState<DisclosureLevel | null>(null);
+  const picked = unsavedPick ?? selectedDisclosure;
+  // The majority can disappear while a pick is being saved.
+  const highlighted = picked && isDisclosureAvailable(results, picked) ? picked : null;
+
+  // Created once: the component is keyed by round, so `round.id` can't change.
+  const [pickDisclosure] = useState(() =>
+    createLatestSaver<DisclosureLevel>(async (disclosureLevel) => {
+      setError(null);
+      try {
+        await savePick({ roundId: round.id, disclosureLevel });
+        utils.election.get.setData(undefined, (old) =>
+          old?.pendingRound?.id === round.id ? { ...old, pendingDisclosure: disclosureLevel } : old
+        );
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Could not save your choice');
+      } finally {
+        // Settle on whatever the server holds; another teller may have picked since.
+        onAction();
+      }
+    }, setUnsavedPick)
+  );
+
+  const handleSelect = (level: DisclosureLevel) => {
+    if (level !== highlighted) void pickDisclosure(level);
+  };
 
   const endMutation = trpc.round.end.useMutation({
     onSuccess: () => {
@@ -69,25 +104,34 @@ export default function TellerReview({ round, results, onAction, onTieRunoff }: 
 
       <p className="text-gray-600 mb-1">How would you like to share the results?</p>
       <p className="text-sm text-gray-500 mb-4">
-        Any teller can share. Once one does, everyone sees the results.
+        All tellers see the option chosen here. Any teller can share; once one does, everyone
+        sees the results.
       </p>
 
       <DisclosureOptions
-        selectedDisclosure={selectedDisclosure}
+        selectedDisclosure={highlighted}
         results={results}
-        onSelect={setSelectedDisclosure}
+        onSelect={handleSelect}
       />
+
+      {highlighted === null && (
+        <p role="status" className="text-sm text-amber-700 mt-4">
+          The option chosen before needs a majority, and this round no longer has one. Please choose
+          another option.
+        </p>
+      )}
 
       <button
         type="button"
         onClick={() => {
+          if (highlighted === null) return;
           setError(null);
-          endMutation.mutate({ roundId: round.id, disclosureLevel: selectedDisclosure });
+          endMutation.mutate({ roundId: round.id, disclosureLevel: highlighted });
         }}
-        disabled={endMutation.isPending}
+        disabled={endMutation.isPending || highlighted === null}
         className="w-full mt-4 py-3 px-4 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
       >
-        {endMutation.isPending ? 'Sharing...' : 'Share Results'}
+        {endMutation.isPending ? 'Sharing...' : getShareLabel(results, highlighted)}
       </button>
     </div>
   );
@@ -268,7 +312,7 @@ function getDisclosureCopy(results: CloseVotingResult): DisclosureCopy {
       topNoCountDescription: results.hasMajority
         ? 'Reveal who was elected, without counts'
         : 'Requires majority (not available)',
-      topNoCountDisabled: !results.hasMajority,
+      topNoCountDisabled: !isDisclosureAvailable(results, 'top_no_count'),
     };
   }
   const byElection = getByElectionDisclosureCopy(results.selection);
@@ -286,7 +330,7 @@ function DisclosureOptions({
   results,
   onSelect,
 }: {
-  selectedDisclosure: DisclosureLevel;
+  selectedDisclosure: DisclosureLevel | null;
   results: CloseVotingResult;
   onSelect: (level: DisclosureLevel) => void;
 }) {
