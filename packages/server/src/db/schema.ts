@@ -54,13 +54,18 @@ export const rounds = sqliteTable('rounds', {
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
 });
 
-// Votes: no link to voter, just roundId + candidateId.
+// Votes: one row per ballot. No link to voter, just roundId + the name(s).
 // candidateId is interpreted against the parent round.electionType:
 //   officer => participants.id, by_election => candidates.id. No FK by design.
 export const votes = sqliteTable('votes', {
   id: text('id').primaryKey(),
   roundId: text('round_id').notNull().references(() => rounds.id, { onDelete: 'cascade' }),
   candidateId: text('candidate_id'), // null = abstain
+  // The other names on a ballot that holds several (a by-election round filling
+  // several vacancies); null otherwise. Kept on the same row so a vote change is
+  // one atomic write and a row count is a ballot count. All of a ballot's ids
+  // are stored sorted, so the order they were chosen in is not kept.
+  additionalCandidateIds: text('additional_candidate_ids', { mode: 'json' }).$type<string[]>(),
   // Ephemeral voter linkage: written while the round is `voting` so the voter
   // can change/withdraw their own ballot, NULLed at closeVoting. Never appears
   // in any tRPC response or SSE payload. See LONG_RUNNING_ELECTIONS_PLAN.md.

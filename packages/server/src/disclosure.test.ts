@@ -26,9 +26,15 @@ interface Scenario {
   fullTally: Map<string | null, number>;
 }
 
-async function cast(s: Seeded, choices: (string | null)[]) {
-  for (const [i, candidateId] of choices.entries()) {
-    await s.callerFor(s.voters[i]).round.vote({ roundId: s.round!.id, candidateId });
+/** One choice per voter: a name, several names, or null to abstain. */
+async function cast(s: Seeded, choices: (string | string[] | null)[]) {
+  const roundId = s.round!.id;
+  for (const [i, choice] of choices.entries()) {
+    await s
+      .callerFor(s.voters[i])
+      .round.vote(
+        Array.isArray(choice) ? { roundId, candidateIds: choice } : { roundId, candidateId: choice }
+      );
   }
 }
 
@@ -46,7 +52,8 @@ async function officerScenario(): Promise<Scenario> {
   };
 }
 
-// By-election, 2 vacancies: X 3, Y 2 elected; Z 1 not; one abstention.
+// By-election, 2 vacancies, so 2 names per ballot: X 6, Y 4 elected; Z 1, W 1
+// not; one abstention.
 async function byElectionScenario(): Promise<Scenario> {
   const s = await seed({
     voters: 7,
@@ -54,13 +61,13 @@ async function byElectionScenario(): Promise<Scenario> {
     vacancyCount: 2,
     candidates: [{ name: 'X' }, { name: 'Y' }, { name: 'Z' }, { name: 'W' }],
   });
-  const [x, y, z] = s.candidates.map((c) => c.id);
-  await cast(s, [x, x, x, y, y, z, null]);
+  const [x, y, z, w] = s.candidates.map((c) => c.id);
+  await cast(s, [[x, y], [x, y], [y, x], [y, x], [x, z], [x, w], null]);
   return {
     s,
     topIds: [x, y],
-    hiddenIds: [z],
-    fullTally: new Map([[x, 3], [y, 2], [z, 1], [null, 1]]),
+    hiddenIds: [z, w],
+    fullTally: new Map([[x, 6], [y, 4], [z, 1], [w, 1], [null, 1]]),
   };
 }
 
@@ -237,21 +244,21 @@ describe('disclosure ordering', () => {
       voters: 5,
       electionType: 'by_election' as const,
       vacancyCount: 2,
-      candidates: [{ name: 'X' }, { name: 'Y' }],
+      candidates: [{ name: 'X' }, { name: 'Y' }, { name: 'Z' }],
     };
     const xAhead = await revealed(
       'top_no_count',
       async (s) => {
-        const [x, y] = s.candidates.map((c) => c.id);
-        await cast(s, [x, x, x, y, y]);
+        const [x, y, z] = s.candidates.map((c) => c.id);
+        await cast(s, [[x, y], [x, y], [x, y], [x, y], [x, z]]);
       },
       opts
     );
     const yAhead = await revealed(
       'top_no_count',
       async (s) => {
-        const [x, y] = s.candidates.map((c) => c.id);
-        await cast(s, [y, y, y, x, x]);
+        const [x, y, z] = s.candidates.map((c) => c.id);
+        await cast(s, [[x, y], [x, y], [x, y], [x, y], [y, z]]);
       },
       opts
     );

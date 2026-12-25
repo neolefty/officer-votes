@@ -38,7 +38,14 @@ function elected(selection: WinnerSelection): string[] {
   return [];
 }
 
-/** Run one round start → votes → close, returning the teller's review. */
+// Three vacancies, three names per ballot: A 5 and B 5 elected, C and D tied at
+// 2 for the third vacancy, E 1.
+const TIE_FOR_THIRD = ['ABC', 'ABC', 'ABD', 'ABD', 'ABE'];
+
+/**
+ * Run one round start → votes → close, returning the teller's review. Each
+ * ballot is a string of one-letter names ('ABC' names three people).
+ */
 async function runRound(
   s: Seeded,
   ballots: (string | null)[],
@@ -50,11 +57,12 @@ async function runRound(
     eligibleCandidateIds: start.eligible?.map((n) => idOf(s, n)),
     vacancyCount: start.vacancyCount,
   });
-  for (const [i, name] of ballots.entries()) {
-    await s.callerFor(s.voters[i]).round.vote({
-      roundId: round.id,
-      candidateId: name === null ? null : idOf(s, name),
-    });
+  for (const [i, ballot] of ballots.entries()) {
+    await s.callerFor(s.voters[i]).round.vote(
+      ballot === null
+        ? { roundId: round.id, candidateId: null }
+        : { roundId: round.id, candidateIds: [...ballot].map((n) => idOf(s, n)) }
+    );
   }
   const review = await teller.round.closeVoting({ roundId: round.id });
   if (review.electionType !== 'by_election') throw new Error('expected by-election review');
@@ -76,8 +84,7 @@ async function reveal(s: Seeded, roundId: string): Promise<ByElectionResult> {
 describe('by-election re-vote for the last vacancy', () => {
   it('first round: unchanged, fills all the election’s vacancies', async () => {
     const s = await setup(3);
-    const { roundId, review } = await runRound(s, ['A', 'A', 'A', 'B', 'B', 'C', 'D']);
-    // A 3, B 2, then C and D tied at 1 for the third vacancy.
+    const { roundId, review } = await runRound(s, TIE_FOR_THIRD);
     expect(review.vacancyCount).toBe(3);
     expect(review.selection).toMatchObject({ outcome: 'tie', seatsContested: 1 });
     expect(elected(review.selection)).toEqual(['A', 'B']);
@@ -92,7 +99,7 @@ describe('by-election re-vote for the last vacancy', () => {
 
   it('elects only the name with more votes (3 vacancies, C 3 – D 2)', async () => {
     const s = await setup(3);
-    const first = await runRound(s, ['A', 'A', 'A', 'B', 'B', 'C', 'D']);
+    const first = await runRound(s, TIE_FOR_THIRD);
     if (first.review.selection.outcome !== 'tie') throw new Error('expected tie');
     await reveal(s, first.roundId);
 
@@ -119,7 +126,7 @@ describe('by-election re-vote for the last vacancy', () => {
       .where(eq(schema.participants.id, s.voters[6].id));
     const secondTeller = { ...s.voters[6], role: 'teller' as const };
 
-    const first = await runRound(s, ['A', 'A', 'A', 'B', 'B', 'C', 'D']);
+    const first = await runRound(s, TIE_FOR_THIRD);
     await reveal(s, first.roundId);
     // election.get finds the pending round by createdAt, stored to the second;
     // backdate round 1 so the re-vote is unambiguously the most recent.
@@ -146,7 +153,7 @@ describe('by-election re-vote for the last vacancy', () => {
 
   it('a re-vote that ties again leads to another re-vote for the same vacancy', async () => {
     const s = await setup(3);
-    const first = await runRound(s, ['A', 'A', 'A', 'B', 'B', 'C', 'D']);
+    const first = await runRound(s, TIE_FOR_THIRD);
     await reveal(s, first.roundId);
 
     const second = await runRound(s, ['C', 'C', 'D', 'D'], { eligible: ['C', 'D'], vacancyCount: 1 });
@@ -165,13 +172,13 @@ describe('by-election re-vote for the last vacancy', () => {
 
   it('more than one vacancy left: elects one outright, re-votes the rest', async () => {
     const s = await setup(3);
-    // A 3 elected; B, C, D tied at 1 for the other two vacancies.
-    const first = await runRound(s, ['A', 'A', 'A', 'B', 'C', 'D']);
+    // A 3 elected; B, C, D tied at 2 for the other two vacancies.
+    const first = await runRound(s, ['ABC', 'ACD', 'ABD']);
     expect(first.review.selection).toMatchObject({ outcome: 'tie', seatsContested: 2 });
     await reveal(s, first.roundId);
 
-    // Re-vote for 2 vacancies among B, C, D: B 3, C 1, D 1 → B elected, C/D tied for 1.
-    const second = await runRound(s, ['B', 'B', 'B', 'C', 'D'], {
+    // Re-vote for 2 vacancies among B, C, D: B 2, C 1, D 1 → B elected, C/D tied for 1.
+    const second = await runRound(s, ['BC', 'BD'], {
       eligible: ['B', 'C', 'D'],
       vacancyCount: 2,
     });
@@ -182,8 +189,8 @@ describe('by-election re-vote for the last vacancy', () => {
 
     // Clean 2-vacancy re-vote: both elected.
     const s2 = await setup(3);
-    await reveal(s2, (await runRound(s2, ['A', 'A', 'A', 'B', 'C', 'D'])).roundId);
-    const clean = await runRound(s2, ['B', 'B', 'B', 'C', 'C', 'D'], {
+    await reveal(s2, (await runRound(s2, ['ABC', 'ACD', 'ABD'])).roundId);
+    const clean = await runRound(s2, ['BC', 'BC', 'BD'], {
       eligible: ['B', 'C', 'D'],
       vacancyCount: 2,
     });
@@ -193,7 +200,7 @@ describe('by-election re-vote for the last vacancy', () => {
 
   it('a name with zero votes in the re-vote is not elected', async () => {
     const s = await setup(3);
-    await reveal(s, (await runRound(s, ['A', 'A', 'A', 'B', 'B', 'C', 'D'])).roundId);
+    await reveal(s, (await runRound(s, TIE_FOR_THIRD)).roundId);
 
     const revote = await runRound(s, ['C', 'C', 'C'], { eligible: ['C', 'D'], vacancyCount: 1 });
     expect(revote.review.selection.outcome).toBe('decisive');
@@ -202,7 +209,7 @@ describe('by-election re-vote for the last vacancy', () => {
 
   it('abstentions in the re-vote do not change who is elected', async () => {
     const s = await setup(3);
-    await reveal(s, (await runRound(s, ['A', 'A', 'A', 'B', 'B', 'C', 'D'])).roundId);
+    await reveal(s, (await runRound(s, TIE_FOR_THIRD)).roundId);
 
     const revote = await runRound(s, [null, null, null, 'C', 'C', 'D'], {
       eligible: ['C', 'D'],
@@ -216,7 +223,7 @@ describe('by-election re-vote for the last vacancy', () => {
 
   it('a cancelled re-vote does not affect the next one', async () => {
     const s = await setup(3);
-    await reveal(s, (await runRound(s, ['A', 'A', 'A', 'B', 'B', 'C', 'D'])).roundId);
+    await reveal(s, (await runRound(s, TIE_FOR_THIRD)).roundId);
 
     const teller = s.callerFor(s.teller);
     const abandoned = await teller.round.start({
@@ -232,7 +239,7 @@ describe('by-election re-vote for the last vacancy', () => {
 
   it('adds no participantId to the review or revealed state', async () => {
     const s = await setup(3);
-    await reveal(s, (await runRound(s, ['A', 'A', 'A', 'B', 'B', 'C', 'D'])).roundId);
+    await reveal(s, (await runRound(s, TIE_FOR_THIRD)).roundId);
     const revote = await runRound(s, ['C', 'C', 'C', 'D', 'D'], { eligible: ['C', 'D'], vacancyCount: 1 });
     expect(findKeyPaths(revote.review, 'participantId')).toEqual([]);
     await s.callerFor(s.teller).round.end({ roundId: revote.roundId, disclosureLevel: 'all' });

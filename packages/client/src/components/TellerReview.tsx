@@ -216,7 +216,7 @@ function ByElectionTellerView({
   return (
     <div className="bg-gray-50 rounded-lg p-4 mb-4">
       <p className="text-xs text-gray-500 mb-2">
-        Visible to tellers only · {results.totalVotes} vote{results.totalVotes !== 1 ? 's' : ''} cast
+        Visible to tellers only · {results.totalVotes} ballot{results.totalVotes !== 1 ? 's' : ''} cast
         {' · '}
         {results.vacancyCount} vacanc{results.vacancyCount === 1 ? 'y' : 'ies'}
       </p>

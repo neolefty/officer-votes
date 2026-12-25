@@ -1,13 +1,26 @@
 import type { VoteTally } from './types.js';
 
 /**
- * Count votes by candidate, returning a Map of candidateId -> count.
- * `null` represents an abstention.
+ * One ballot. `candidateId` null = abstain. A ballot naming several people
+ * (a by-election round filling several vacancies) carries the rest in
+ * `additionalCandidateIds`.
  */
-export function countVotes(votes: { candidateId: string | null }[]): Map<string | null, number> {
+export interface Ballot {
+  candidateId: string | null;
+  additionalCandidateIds?: string[] | null;
+}
+
+/**
+ * Count votes by candidate, returning a Map of candidateId -> count.
+ * `null` represents an abstention. A ballot naming several people adds one
+ * vote for each, so counts can sum to more than the number of ballots.
+ */
+export function countVotes(ballots: Ballot[]): Map<string | null, number> {
   const counts = new Map<string | null, number>();
-  for (const vote of votes) {
-    counts.set(vote.candidateId, (counts.get(vote.candidateId) ?? 0) + 1);
+  for (const ballot of ballots) {
+    for (const id of [ballot.candidateId, ...(ballot.additionalCandidateIds ?? [])]) {
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
   }
   return counts;
 }
@@ -126,6 +139,15 @@ export function getRoundVacancyCount(
   electionVacancyCount: number | null
 ): number {
   return roundVacancyCount ?? electionVacancyCount ?? 1;
+}
+
+/**
+ * How many names each ballot must hold: one for each vacancy the round fills,
+ * or every name listed when there are fewer names than vacancies. Always at
+ * least 1. Officer rounds fill one office, so pass a vacancy count of 1.
+ */
+export function getNamesPerBallot(vacancyCount: number, listedNameCount: number): number {
+  return Math.max(1, Math.min(vacancyCount, listedNameCount));
 }
 
 /**

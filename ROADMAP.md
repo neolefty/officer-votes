@@ -30,6 +30,9 @@ doc (or here, if it has none) and commit it, rather than leaving a separate hand
   `packages/client/src/components/Lobby.tsx`.
 - **Round ordering.** `rounds.createdAt` is stored to the second, so two rounds started in the
   same second have no defined order, and "current round" and "latest result" depend on it.
+- **Ballot order in the database.** Closing a round removes the link between voter and ballot, but
+  `votes` and `vote_records` keep their insertion order, so someone with a copy of the database
+  could match them up. Rewrite a round's votes in random order at `closeVoting`.
 - **Number of Members hint.** The create form says a blank field counts a majority against votes
   cast, but not that officers need a majority of the full membership. Add that, and keep the field
   optional. `packages/client/src/pages/Home.tsx`.
@@ -64,6 +67,4 @@ Not committed to; each has open questions.
 - **Minority provision for ties.** In a by-election tie, let tellers record who was elected
   without a re-vote. They decide; the app never asks for anyone's minority status.
   [Notes](MINORITY_TIEBREAK_DESIGN.md)
-- **Ballots with several names.** With several vacancies, each ballot still holds one name.
-  Decide whether voters should name as many people as there are vacancies.
 - **Adding many names at once** to a by-election's Eligible Members list.

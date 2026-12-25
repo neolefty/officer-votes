@@ -240,7 +240,7 @@ export default function Home() {
                   className="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 />
                 <p id="vacancy-count-hint" className="text-xs text-gray-500 mt-1">
-                  How many people will be elected. Each ballot is for one name, however many vacancies there are.
+                  How many people will be elected. Each voter chooses this many names.
                 </p>
               </div>
             )}

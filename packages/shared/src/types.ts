@@ -80,6 +80,8 @@ export interface VoterStatus {
 
 interface CloseVotingResultBase {
   tallies: VoteTally[];
+  // Ballots cast, abstentions included. With several names per ballot, the
+  // tallies sum to more than this.
   totalVotes: number;
 }
 
@@ -104,7 +106,7 @@ export type CloseVotingResult =
 interface RoundResultBase {
   round: Round;
   tallies: VoteTally[];
-  totalVotes: number;
+  totalVotes: number; // ballots cast, as in CloseVotingResultBase
 }
 
 export type RoundResult =

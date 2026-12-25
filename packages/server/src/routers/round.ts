@@ -1,5 +1,6 @@
 import { TRPCError } from '@trpc/server';
 import { nanoid } from 'nanoid';
+import type { z } from 'zod';
 import { eq, and, isNull, inArray, sql } from 'drizzle-orm';
 import { router, authedProcedure, tellerProcedure } from '../trpc.js';
 import { db, schema } from '../db/index.js';
@@ -13,6 +14,8 @@ import {
   CancelRoundSchema,
   CloseVotingSchema,
   SetRoundClosesAtSchema,
+  getNamesPerBallot,
+  getRoundVacancyCount,
 } from '@officer-election/shared';
 import type { CloseVotingResult } from '@officer-election/shared';
 import { sseManager } from '../sse.js';
@@ -56,6 +59,63 @@ async function validateCandidate(
       throw new TRPCError({ code: 'BAD_REQUEST', message: 'Invalid selection' });
     }
   }
+}
+
+// Turn a submitted ballot into the columns it is stored in, or throw if it is
+// not valid for this round. Every ballot holds exactly one name for each vacancy
+// the round fills (see getNamesPerBallot), or is an abstention.
+async function resolveBallot(
+  round: typeof schema.rounds.$inferSelect,
+  election: typeof schema.elections.$inferSelect,
+  input: z.infer<typeof VoteSchema>
+): Promise<{ candidateId: string | null; additionalCandidateIds: string[] | null }> {
+  if (!('candidateIds' in input) && input.candidateId === null) {
+    requireAbstainAllowed(election);
+    return { candidateId: null, additionalCandidateIds: null };
+  }
+
+  const ids = 'candidateIds' in input ? input.candidateIds : [input.candidateId as string];
+  if (new Set(ids).size !== ids.length) {
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: 'Each name can be chosen only once on a ballot',
+    });
+  }
+  for (const id of ids) {
+    await validateCandidate(round, id, election.id);
+  }
+
+  const required = await getRequiredNames(round, election);
+  if (ids.length !== required) {
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: `Please choose exactly ${required} ${required === 1 ? 'name' : 'names'}. If the ballot doesn't let you, reload the page.`,
+    });
+  }
+
+  const [candidateId, ...rest] = [...ids].sort();
+  return { candidateId, additionalCandidateIds: rest.length > 0 ? rest : null };
+}
+
+async function getRequiredNames(
+  round: typeof schema.rounds.$inferSelect,
+  election: typeof schema.elections.$inferSelect
+): Promise<number> {
+  if (round.electionType !== 'by_election') return 1;
+  const active = await db.query.candidates.findMany({
+    where: and(
+      eq(schema.candidates.electionId, election.id),
+      isNull(schema.candidates.removedAt)
+    ),
+  });
+  const eligible = round.eligibleCandidateIds
+    ? new Set(JSON.parse(round.eligibleCandidateIds) as string[])
+    : null;
+  const listed = active.filter((c) => !eligible || eligible.has(c.id));
+  return getNamesPerBallot(
+    getRoundVacancyCount(round.vacancyCount, election.vacancyCount),
+    listed.length
+  );
 }
 
 // "Ending soon" soft lock: once a teller-set closing time passes, vote
@@ -146,11 +206,15 @@ export async function insertVoteIfRoundOpen(vote: {
   id: string;
   roundId: string;
   candidateId: string | null;
+  additionalCandidateIds: string[] | null;
   participantId: string;
 }): Promise<boolean> {
+  const additional = vote.additionalCandidateIds
+    ? JSON.stringify(vote.additionalCandidateIds)
+    : null;
   const result = await db.run(sql`
-    INSERT INTO votes (id, round_id, candidate_id, participant_id)
-    SELECT ${vote.id}, ${vote.roundId}, ${vote.candidateId}, ${vote.participantId}
+    INSERT INTO votes (id, round_id, candidate_id, additional_candidate_ids, participant_id)
+    SELECT ${vote.id}, ${vote.roundId}, ${vote.candidateId}, ${additional}, ${vote.participantId}
     WHERE EXISTS (SELECT 1 FROM rounds WHERE id = ${vote.roundId} AND status = 'voting')
       AND EXISTS (SELECT 1 FROM participants WHERE id = ${vote.participantId} AND disqualified_at IS NULL)
   `);
@@ -294,12 +358,7 @@ export const roundRouter = router({
         });
       }
 
-      // Validate candidate if not abstaining. Pool depends on round.electionType.
-      if (input.candidateId) {
-        await validateCandidate(round, input.candidateId, ctx.election.id);
-      } else {
-        requireAbstainAllowed(ctx.election);
-      }
+      const ballot = await resolveBallot(round, ctx.election, input);
 
       const now = new Date();
 
@@ -311,7 +370,7 @@ export const roundRouter = router({
       const inserted = await insertVoteIfRoundOpen({
         id: nanoid(),
         roundId: input.roundId,
-        candidateId: input.candidateId,
+        ...ballot,
         participantId: ctx.participant.id,
       });
 
@@ -381,16 +440,12 @@ export const roundRouter = router({
         });
       }
 
-      if (input.candidateId) {
-        await validateCandidate(round, input.candidateId, ctx.election.id);
-      } else {
-        requireAbstainAllowed(ctx.election);
-      }
+      const ballot = await resolveBallot(round, ctx.election, input);
 
       // Re-point this voter's ballot via the ephemeral linkage.
       await db
         .update(schema.votes)
-        .set({ candidateId: input.candidateId })
+        .set(ballot)
         .where(
           and(
             eq(schema.votes.roundId, input.roundId),

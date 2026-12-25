@@ -38,16 +38,22 @@ export const StartRoundSchema = z.object({
   vacancyCount: z.number().int().min(1).max(20).optional(),
 });
 
-export const VoteSchema = z.object({
-  roundId: z.string(),
-  candidateId: z.string().nullable(), // null = abstain
-});
+// A ballot: `candidateIds` holds the names chosen (one per vacancy the round
+// fills), `candidateId: null` abstains. A single name may also be sent as
+// `candidateId`, which pages loaded before ballots held several names still do.
+export const VoteSchema = z.union([
+  z.object({
+    roundId: z.string(),
+    candidateIds: z.array(z.string()).min(1).max(20),
+  }),
+  z.object({
+    roundId: z.string(),
+    candidateId: z.string().nullable(), // null = abstain
+  }),
+]);
 
-// Change an already-cast ballot to a different candidate (or abstain).
-export const ChangeVoteSchema = z.object({
-  roundId: z.string(),
-  candidateId: z.string().nullable(), // null = abstain
-});
+// Replace an already-cast ballot with different names (or an abstention).
+export const ChangeVoteSchema = VoteSchema;
 
 // Withdraw an already-cast ballot, returning the voter to not-voted.
 export const RetractVoteSchema = z.object({

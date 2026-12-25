@@ -9,6 +9,7 @@ import {
   getTopCandidates,
   selectWinners,
   getRoundVacancyCount,
+  getNamesPerBallot,
 } from './voting.js';
 
 describe('countVotes', () => {
@@ -34,6 +35,30 @@ describe('countVotes', () => {
     ]);
     expect(counts.get(null)).toBe(2);
     expect(counts.get('a')).toBe(1);
+  });
+});
+
+describe('countVotes with several names per ballot', () => {
+  it('adds one vote for every name on a ballot, and one per abstention', () => {
+    const counts = countVotes([
+      { candidateId: 'a', additionalCandidateIds: ['b', 'c'] },
+      { candidateId: 'b', additionalCandidateIds: ['c', 'd'] },
+      { candidateId: 'c', additionalCandidateIds: null },
+      { candidateId: null, additionalCandidateIds: null },
+    ]);
+    expect(counts).toEqual(new Map([['a', 1], ['b', 2], ['c', 3], ['d', 1], [null, 1]]));
+  });
+});
+
+describe('getNamesPerBallot', () => {
+  it.each([
+    [1, 5, 1],
+    [2, 5, 2],
+    [3, 3, 3],
+    [3, 2, 2], // fewer names than vacancies: every listed name
+    [2, 0, 1],
+  ])('%i vacancies, %i names listed → %i', (vacancies, listed, expected) => {
+    expect(getNamesPerBallot(vacancies, listed)).toBe(expected);
   });
 });
 
