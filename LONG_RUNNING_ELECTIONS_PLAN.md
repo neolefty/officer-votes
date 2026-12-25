@@ -241,7 +241,18 @@ Three clocks stay distinct and must not be conflated:
 `ELECTION_EXPIRY_DAYS` (GC backstop) · `rounds.closesAt` (per-round soft
 deadline) · `elections.endedAt` (whole-election finalization).
 
-**Client**: "End election" teller action; read-only summary once ended.
+**Client**: "End Election" in the teller controls when no round is open or awaiting disclosure,
+with a confirm step; "Reopen Election" once ended; a read-only summary that reuses the election
+log. Expose `endedAt` (ms or null) on the election payload.
+
+Suggested copy:
+- Banner, and the error for refused actions: "This election has ended."
+- Confirm: "End this election? No more rounds can be started and no one new can join. You can
+  reopen it later."
+
+**Tests** (`election.end.test.ts`): teller-only; refused while a round is in progress; join, vote,
+change, withdraw and start refused once ended; reopening restores them; the three clocks stay
+independent. When this ships, move End Election out of "Planned" in `README.md`.
 
 ### Settle before building
 
