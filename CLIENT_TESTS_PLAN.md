@@ -36,10 +36,9 @@ so it is left to a component test or e2e.
 
 - `formatRemaining` in `hooks/useClosingTime.ts` — already exported.
 - `getDisclosureCopy` / `getByElectionDisclosureCopy` in
-  `components/EndRoundModal.tsx` — pure but not exported. The default
-  disclosure level (officer: `top_no_count` with a majority, else `top`;
-  by-election: `top`) is inline in the `closeVoting` `onSuccess` handler and
-  would need extracting first.
+  `components/TellerReview.tsx` — pure but not exported, as is
+  `defaultDisclosure` (officer: `top_no_count` with a majority, else `top`;
+  by-election: `top`).
 - Token helpers in `trpc.ts` (`getToken`, `setToken`, `clearToken`) — these
   read `window.location` and `localStorage`, so they need those stubbed or the
   jsdom environment below.
@@ -71,10 +70,11 @@ Candidates, roughly in order of value:
   is chosen; a name sends its id and Abstain sends `candidateId: null`; change
   mode calls `round.changeVote` rather than `round.vote`; a server error is
   shown.
-- **`EndRoundModal.tsx` disclosure defaults and gating.** The default level per
+- **`TellerReview.tsx` disclosure defaults and gating.** The default level per
   election type and majority; `top_no_count` disabled for an officer round
-  without a majority; the level sent by Share Results; Escape and a backdrop
-  click close the confirm step but not the disclose step.
+  without a majority; the level sent by Share Results.
+- **`EndRoundModal.tsx`.** Escape and a backdrop click close it without ending
+  the round.
 - **`ConfirmDialog.tsx`.** Cancel has initial focus; Escape cancels; a backdrop
   click cancels and a click inside does not.
 - **`Lobby.tsx`.** Set aside does not mutate until confirmed, and its dialog
