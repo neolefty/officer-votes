@@ -1,110 +1,77 @@
-# Minority Tie-Break — Design Exploration
+# Minority Provision for Ties — Design Notes
 
-Snapshot of an early design conversation, not a locked plan. Several open
-questions remain — see the bottom section.
+Status: **idea, not scheduled.** Direction: the tellers decide and the app records it. The UI
+questions at the end are open.
 
-## The rule
+## What the guidance says
 
-Bahá'í elections recognize a special tie-break provision: when a vote is tied,
-if exactly one of those tied is a member of a minority, that person is
-declared elected without a re-vote. Applies to both election modes in this
-app:
+Quotes checked against the linked pages on 2026-12-25. Several of those pages are compilations
+that excerpt letters; the original letters were not seen.
 
-- **Officer elections** — tie at the top vote count when no one has a majority.
-- **By-elections** — tie for the last vacancy (`selectWinners` `tie` outcome).
+- **A person who represents a minority is elected without a re-vote** when a vote ends in a tie.
+  Shoghi Effendi's instruction is that they be "unhesitatingly" given priority "without there
+  being a re-vote to break the tie" ([compilation][rd]). Where it is obvious, this is not optional.
+- **Any doubt means a re-vote.** "In all cases of doubt, or when the issue is unclear or likely to
+  provoke disputation, the tie should be broken by a revote" (13 Sept 1988, [same][rd]).
+- **What counts as a minority is for each National Assembly to define**, and countries differ. Sex
+  is not a consideration ([same][rd]).
+- **Three tied, two of them minorities:** "another vote should be taken to select between the two
+  minorities" ([letter][three]).
+- **A re-vote is limited to those tied.** "Only those who are tied to be voted for on that ballot"
+  (18 May 1982, [Lights of Guidance 86][log]).
 
-**Vocabulary for any UI copy written from this doc:** "elected" (not
-"winner"), "re-vote" (not "runoff"), "name(s)" (not "candidate"), "vacancy"
-(not "seat"); avoid "tiebreak" and "cutoff" in user-facing text. Code
-identifiers keep their internal names.
+### It does not apply to officer elections
 
-## Where ties already surface in the code
+A tied vote "occurs only in an election decided by plurality vote" (Universal House of Justice,
+25 Jan 1967, quoted in the [UK guidance notes][uk]). Officers need a majority of the members. Until
+someone has one, voting is repeated and everyone remains eligible; it "should not be confined to
+those receiving the highest number of votes" ([Lights of Guidance 99][log]). Officer rounds
+already work this way: the next round lists everyone.
 
-Both modes already detect ties cleanly; the resolution path is what's missing.
+By-elections are decided by most votes, so the provision should apply to them. That is an
+inference: no source found names by-elections, though the UK notes say "a tie in any election".
 
-- **By-election**: `selectWinners` in `packages/shared/src/voting.ts:87` returns
-  a `tie` outcome carrying `decisiveWinners`, `tiedCandidates`, and
-  `seatsContested`.
-- **Officer**: `getRoundResult` in `packages/server/src/utils.ts:200-223` builds
-  tallies and computes `hasMajority`. When no majority is reached, `getTopCandidates`
-  (`packages/shared/src/voting.ts:51`) yields the tied set.
+## Direction
 
-Neither participants nor candidates carry any minority attribute today
-(verified — no matches for `minority` / `isMinority` anywhere in the repo).
+The tellers know the people, their National Assembly's definition, and whether anyone would
+dispute it. The app does not. So:
 
-## Sketch of a minimal implementation
+- **The app never asks for or stores anyone's minority status**, and never suggests who might
+  qualify.
+- **By-elections only.** When the review shows a tie, tellers can record who was elected without a
+  re-vote, as an alternative to starting one. The app does not check the choice.
+- **A re-vote stays the default**, which also suits every doubtful case.
 
-### 1. Data model
+An earlier draft leaned toward marking status on each name in advance and applying the rule
+automatically. Not taken: it collects a sensitive attribute about everyone to settle a rare case,
+and automates a judgment the guidance leaves to people.
 
-Add an `isMinority` boolean (default false) to:
+### Rough shape
 
-- `candidates` table — by-election mode has an explicit candidate roster.
-- `participants` table — officer mode has no fixed candidate list; any
-  participant could end up tied, so the flag has to live on the participant.
+- `selectWinners` keeps reporting the tie. The tellers' decision is stored on the round and applied
+  when results are built, so the tally and the tie stay visible in the record.
+- With several vacancies, tellers may name as many people as there are vacancies left in the tie.
+- For three tied with two minorities, the re-vote dialog would need to let tellers remove a name.
+  Today it is fixed to everyone tied.
 
-Migration + schema update in `packages/server/src/db/schema.ts`, plus the
-matching Zod/TS types in `packages/shared/src/{schemas,types}.ts`.
+## Until then
 
-### 2. Resolution logic
-
-In both `selectWinners` (by-election) and the officer branch of
-`getRoundResult`, after a tie is detected:
-
-- Filter the tied set to those flagged `isMinority`.
-- If **exactly one** is flagged → that person is elected.
-- If **zero or 2+** are flagged → fall back to today's tie/re-vote behavior.
-
-Add a new outcome variant to the result shape, e.g.
-`'minority_resolved'`, carrying both the person elected *and* the
-originally tied set. This preserves auditability — the result still shows
-the tie occurred and explains why a re-vote wasn't needed.
-
-For by-elections this slots into `WinnerSelection` as a fourth variant.
-For officer mode, `RoundResult` would gain a parallel field (or its own
-union shape, depending on how cleanly we want the two modes to mirror).
-
-### 3. UI
-
-- **Setup flows** — way to mark minority status when adding names
-  (by-election) or participants (officer). Sensitive attribute, so consider
-  copy/help-text carefully.
-- **Teller end-of-round screen** — new branch explaining *why* the tie
-  resolved without a re-vote. Likely a confirmation step before reveal so
-  the teller is in the loop (the rule applies in spirit, not silently).
-- **Voter-side disclosure** — reveal copy needs to surface minority
-  resolution as the reason a single name appears from a tied set.
-
-## The real design call: who decides minority status, and when?
-
-**Option A — Stored up-front on the roster.**
-- Pros: clean, auditable, deterministic. The system applies the rule
-  automatically when conditions match. No teller judgment in the moment.
-- Cons: pushes a sensitive attribute into setup. In officer mode this
-  means flagging *every* eligible participant, since any of them could be
-  voted for. May feel uncomfortable to collect or display.
-
-**Option B — Teller-declared at tie-break time.**
-- Pros: flexible, may better match how a body actually applies the rule
-  in practice (the body knows its own composition; no need to encode it).
-- Cons: moves a sensitive judgment into the heat of the round. Less
-  auditable — depends on the teller's knowledge in the moment.
-
-**Lean (not decided):** Option A with a teller-confirmation step before
-reveal — combines auditability with human-in-the-loop. But this has not
-been validated against how Bahá'í communities actually handle it.
+Tellers can share the tie, close the re-vote dialog, and announce who was elected. The app's
+results and log will still show a tie.
 
 ## Open questions
 
-- How is "minority" defined for the purpose of this rule, in the
-  community/contexts this app serves? (Definition affects whether a
-  single boolean is sufficient or whether a category/string is more honest.)
-- Should the rule apply to *every* tie, or only certain kinds (e.g. final
-  vacancy, top-of-officer-ballot, but not earlier rounds)?
-- If the tied set has 2+ minority members, current sketch falls back to a
-  re-vote. Is that right, or is there a further refinement (e.g. re-vote
-  among only the tied minorities)?
-- Privacy: does the app ever need to *display* who is flagged as a
-  minority, or is it strictly used internally to drive resolution and
-  surface a reason at reveal time?
-- Is there an audit/log requirement — should the round record specifically
-  that it was resolved by minority tie-break, beyond just the result shape?
+- **What do voters see?** Options: only who was elected; that there was a tie and who was elected;
+  or the reason too. Naming the reason labels a person in front of everyone.
+  [New Zealand's guidance for tellers][nz] is worth reading here.
+- **What does the log keep?** Perhaps "Elected after a tie, without a re-vote", with no reason.
+- **How does it combine with disclosure levels?** Under "elected only", should the tie show at all?
+- **When do tellers decide:** during the review, before sharing, or also after the tie is shared?
+- **What does the app say to tellers?** A short neutral hint, a link to guidance, or nothing.
+- **Can it be undone** if the tellers choose the wrong name?
+
+[rd]: https://bahai-library.com/compilation_defining_minority_tie
+[three]: https://bahai-library.com/uhj_clarification_electoral_process
+[log]: https://bahai-library.com/hornby_lights_guidance.html&chapter=1
+[uk]: https://resources.bahai.org.uk/wp-content/uploads/Elections-210811.pdf
+[nz]: https://guidelines.bahai.org.nz/wp-content/uploads/2022/08/Tellers-Responsibilities.pdf

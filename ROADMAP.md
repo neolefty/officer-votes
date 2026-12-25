@@ -53,8 +53,9 @@ Not committed to; each has open questions.
 - **In-app guidance reader.** Study material on Bahá'í elections, readable without leaving the
   app. Design direction agreed; check republication terms first.
   [Design](IN_APP_GUIDANCE_PLAN.md)
-- **Minority provision for ties.** Resolve a tie without a re-vote when exactly one of those
-  tied belongs to a minority. [Exploration](MINORITY_TIEBREAK_DESIGN.md)
+- **Minority provision for ties.** In a by-election tie, let tellers record who was elected
+  without a re-vote. They decide; the app never asks for anyone's minority status.
+  [Notes](MINORITY_TIEBREAK_DESIGN.md)
 - **By-elections with several vacancies.** The server accepts up to 20, but the create form
   always sends 1.
 - **Adding many names at once** to a by-election's Eligible Members list.
