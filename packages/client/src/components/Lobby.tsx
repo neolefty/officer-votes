@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { trpc } from '../trpc';
 import type { ElectionState } from '@officer-election/shared';
 import CandidateRoster from './CandidateRoster';
 import ConfirmDialog from './ConfirmDialog';
+import InviteQrScreen, { QrIcon } from './InviteQrScreen';
 
 interface LobbyProps {
   state: ElectionState;
@@ -12,6 +13,8 @@ interface LobbyProps {
 
 export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
   const [showToast, setShowToast] = useState(false);
+  const [showQr, setShowQr] = useState(false);
+  const qrButtonRef = useRef<HTMLButtonElement>(null);
   const [editingName, setEditingName] = useState(false);
   const [newName, setNewName] = useState('');
   const [editingBodySize, setEditingBodySize] = useState(false);
@@ -94,12 +97,22 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
       <div className="bg-gray-50 rounded-xl p-4 mb-6">
         <div className="flex items-center justify-between mb-2">
           <h3 className="font-medium">Invite Link</h3>
-          <button
-            onClick={copyLink}
-            className="text-sm text-blue-600 hover:text-blue-800 py-2 px-3 sm:py-0 sm:px-0 bg-blue-50 sm:bg-transparent rounded-lg sm:rounded-none hover:bg-blue-100 sm:hover:bg-transparent"
-          >
-            Copy
-          </button>
+          <div className="flex items-center gap-2 sm:gap-4">
+            <button
+              ref={qrButtonRef}
+              onClick={() => setShowQr(true)}
+              className="inline-flex items-center gap-1.5 text-sm text-blue-600 hover:text-blue-800 py-2 px-3 sm:py-0 sm:px-0 bg-blue-50 sm:bg-transparent rounded-lg sm:rounded-none hover:bg-blue-100 sm:hover:bg-transparent"
+            >
+              <QrIcon />
+              QR code
+            </button>
+            <button
+              onClick={copyLink}
+              className="text-sm text-blue-600 hover:text-blue-800 py-2 px-3 sm:py-0 sm:px-0 bg-blue-50 sm:bg-transparent rounded-lg sm:rounded-none hover:bg-blue-100 sm:hover:bg-transparent"
+            >
+              Copy
+            </button>
+          </div>
         </div>
         <p className="text-sm text-gray-600 break-all">{shareUrl}</p>
       </div>
@@ -335,6 +348,18 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
             ? 'Their ballot in this round will be withdrawn. If restored, they can vote again.'
             : 'They won\u2019t take part in voting until restored. You can restore them at any time.'}
         </ConfirmDialog>
+      )}
+
+      {showQr && (
+        <InviteQrScreen
+          electionName={state.election.name}
+          code={state.election.code}
+          shareUrl={shareUrl}
+          onClose={() => {
+            setShowQr(false);
+            qrButtonRef.current?.focus();
+          }}
+        />
       )}
 
       {showToast && (
