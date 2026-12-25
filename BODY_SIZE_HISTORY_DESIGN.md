@@ -63,13 +63,19 @@ proposal to store the base on the round when voting closes. The owner decided ag
 - **A name shown without counts and without a majority.** After a correction, a `top_no_count`
   round reads "Most votes: Alice" with no counts. That is a disclosure state the teller did not
   pick at reveal, but the teller made the correction and can explain it to the assembly.
-- **A disclosure choice can outlive a mid-review edit.** The review itself stays current: it is
-  part of election state (`pendingResult`), which every client refetches on `election_updated`.
-  But the option a teller has selected is local to their screen. If "Show who was elected only"
-  is selected and another teller's edit removes the majority, the option is grayed out yet stays
-  selected, and pressing Share is refused with a message that states the base used. The teller
-  then picks another option. Nothing switches it for them, because the other options show counts
-  or nothing at all.
+- **A recount can hint at a hidden count.** A `top_no_count` round shows no counts, but it does
+  show whether there is a majority and how many votes that takes. If the round reads "Elected"
+  with a body size of 5 (3 needed) and "No majority yet (5 needed)" once that is corrected to 9,
+  anyone who saw both knows the count was 3 or 4. This takes a correction after sharing, and it
+  says nothing about how any one person voted.
+- **A mid-review edit can remove the option tellers had chosen.** The review itself stays
+  current: it is part of election state (`pendingResult`), which every client refetches on
+  `election_updated`. If the edit removes the majority, "Show who was elected only" is grayed out
+  and the server refuses it. Nothing switches tellers to another option, because the others show
+  counts or nothing at all.
+  [PR #18](https://github.com/neolefty/officer-votes/pull/18) shares the chosen option between
+  tellers and, in this case, disables Share until one of them chooses again. Without it, the
+  option stays selected on each teller's own screen and pressing Share explains the refusal.
 - **Setting a body size for the first time mid-election** also recounts earlier rounds, which
   were counted against votes cast until then. This is consistent with "the body always had N
   members and it had not been entered yet", but it is the largest change a single edit can make.
@@ -93,10 +99,8 @@ Revisit only if the app starts serving bodies whose size really changes during a
 
 - **`vacancyCount` (by-elections)** is read live in the same way, but cannot change after
   creation: there is no procedure for it and the home screen always sends `1`.
-- **Re-vote scoring with more than one vacancy** (read from the code, not tested): a re-vote
-  round is scored with `selectWinners(tallies, election.vacancyCount)`, not with the number of
-  vacancies still open (`seatsContested`). With `vacancyCount > 1`, possible through the API
-  (max 20) but not the UI, a re-vote could elect more people than there are vacancies left.
-  Worth its own look.
+- **Re-vote scoring with more than one vacancy** is handled in
+  [PR #16](https://github.com/neolefty/officer-votes/pull/16), which stores on each re-vote the
+  number of vacancies it fills.
 - **Names** are resolved live, so renaming a participant or an eligible member changes the name
   shown in past results. That is display only, and is what a typo correction should do.
