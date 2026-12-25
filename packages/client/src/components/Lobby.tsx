@@ -20,7 +20,7 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
   const [settingAsideId, setSettingAsideId] = useState<string | null>(null);
   const [confirmingStepDown, setConfirmingStepDown] = useState(false);
   const [promotingId, setPromotingId] = useState<string | null>(null);
-  // Last failed participant action (make teller, step down, set aside, restore), shown under the list.
+  // Last failed participant action (rename, make teller, step down, set aside, restore), shown under the list.
   const [participantError, setParticipantError] = useState<string | null>(null);
   const participantActionHandlers = {
     onSuccess: () => {
@@ -40,8 +40,10 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
     onSuccess: () => {
       setEditingName(false);
       setNewName('');
+      setParticipantError(null);
       onAction();
     },
+    onError: (err) => setParticipantError(`Your name was not saved: ${err.message}`),
   });
 
   const setBodySizeMutation = trpc.election.setBodySize.useMutation({
