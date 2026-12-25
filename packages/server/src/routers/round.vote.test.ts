@@ -28,6 +28,26 @@ describe('round.vote', () => {
     expect(records[0].participantId).toBe(voter.id);
   });
 
+  it('counts one ballot when a voter sends several at once', async () => {
+    const s = await seed();
+    const [voter, candidate] = s.voters;
+    const caller = s.callerFor(voter);
+    const cast = () => caller.round.vote({ roundId: s.round!.id, candidateId: candidate.id });
+
+    // One batched request runs its calls concurrently, so each can pass the
+    // "already voted" check before any of them has recorded a ballot.
+    const outcomes = await Promise.allSettled([cast(), cast(), cast()]);
+
+    expect(outcomes.filter((o) => o.status === 'fulfilled')).toHaveLength(1);
+    for (const o of outcomes) {
+      if (o.status === 'rejected') {
+        expect(o.reason.message).toBe('You have already voted in this round');
+      }
+    }
+    expect(await votesForRound(s.round!.id)).toHaveLength(1);
+    expect(await voteRecordsForRound(s.round!.id)).toHaveLength(1);
+  });
+
   it('records an abstention as a null candidateId', async () => {
     const s = await seed();
     await s.callerFor(s.voters[0]).round.vote({ roundId: s.round!.id, candidateId: null });

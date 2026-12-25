@@ -193,15 +193,18 @@ export async function broadcastVoteStatus(
   return { votedCount, totalParticipants };
 }
 
-// Insert a first-cast ballot only if the round is still open and the voter is
-// not disqualified, as one atomic statement. A plain insert can interleave
-// with closeVoting: the status guard reads 'voting', close flips status and
-// nulls the linkage, then the insert lands — stranding a participant_id on a
-// closed round and violating the anonymity invariant. The same shape covers a
-// vote racing disqualifyVoter, whose ballot sweep would otherwise miss an
-// insert landing just after it. SQLite serializes writers, so this either
-// lands before close/DQ (and is nulled or swept with the rest) or sees the
-// new state and no-ops. Returns whether the ballot landed.
+// Insert a first-cast ballot only if the round is still open, the voter is not
+// disqualified, and they have no ballot in it yet, as one atomic statement. A
+// plain insert can interleave with closeVoting: the status guard reads
+// 'voting', close flips status and nulls the linkage, then the insert lands —
+// stranding a participant_id on a closed round and violating the anonymity
+// invariant. The same shape covers a vote racing disqualifyVoter, whose ballot
+// sweep would otherwise miss an insert landing just after it. SQLite serializes
+// writers, so this either lands before close/DQ (and is nulled or swept with
+// the rest) or sees the new state and no-ops. The no-ballot-yet check is what
+// holds each voter to one ballot: calls in a single batched request run
+// concurrently, so all of them can pass round.vote's own "already voted" check.
+// Returns whether the ballot landed.
 export async function insertVoteIfRoundOpen(vote: {
   id: string;
   roundId: string;
@@ -217,6 +220,7 @@ export async function insertVoteIfRoundOpen(vote: {
     SELECT ${vote.id}, ${vote.roundId}, ${vote.candidateId}, ${additional}, ${vote.participantId}
     WHERE EXISTS (SELECT 1 FROM rounds WHERE id = ${vote.roundId} AND status = 'voting')
       AND EXISTS (SELECT 1 FROM participants WHERE id = ${vote.participantId} AND disqualified_at IS NULL)
+      AND NOT EXISTS (SELECT 1 FROM votes WHERE round_id = ${vote.roundId} AND participant_id = ${vote.participantId})
   `);
   // rows-affected is `.changes` on better-sqlite3 but `.rowsAffected` on libsql
   const affected = result as { changes?: number; rowsAffected?: number };
@@ -375,6 +379,18 @@ export const roundRouter = router({
       });
 
       if (!inserted) {
+        const existingVote = await db.query.votes.findFirst({
+          where: and(
+            eq(schema.votes.roundId, input.roundId),
+            eq(schema.votes.participantId, ctx.participant.id)
+          ),
+        });
+        if (existingVote) {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: 'You have already voted in this round',
+          });
+        }
         throw new TRPCError({
           code: 'CONFLICT',
           message: 'Voting just closed — your vote was not recorded',

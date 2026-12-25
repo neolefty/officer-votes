@@ -24,7 +24,7 @@ Not yet shipped: ending an election and optional Google sign-in — see [Planned
 ## Quick Start
 
 ### Prerequisites
-- Node.js 24 LTS (see `.nvmrc`; `nvm use` will pick it up)
+- Node.js 26 LTS (see `.nvmrc`; `nvm use` will pick it up)
 - pnpm 10+
 
 ### Development
@@ -137,6 +137,24 @@ docker run -p 3000:3000 officer-election
 ```bash
 docker compose up
 ```
+
+### Self-hosted deploy
+
+A host can follow `main` from cron, using a dedicated clone that nobody edits (each run discards
+local changes there):
+
+```bash
+git clone git@github.com:neolefty/officer-votes.git ~/deploy/officer-votes
+```
+
+```cron
+*/5 * * * * cd $HOME/deploy/officer-votes && flock -n .git/deploy.lock sh -c 'git fetch -q origin main && git reset -q --hard origin/main && scripts/deploy.sh' >> $HOME/deploy-officer-votes.log 2>&1
+```
+
+The crontab line updates the clone, including `scripts/deploy.sh`, before running it. If a broken
+`deploy.sh` lands on `main`, pushing a fix is enough to recover. The script does nothing when the
+current commit is already deployed, and retries a failed deploy on the next run. To force a
+redeploy, delete `.git/deployed-sha` in the clone.
 
 ### Google Cloud Run
 

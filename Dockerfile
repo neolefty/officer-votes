@@ -1,14 +1,23 @@
 FROM node:26-alpine AS base
-RUN npm install -g pnpm@10.17.1
 WORKDIR /app
+# Install the pnpm version pinned by packageManager in package.json
+COPY package.json ./
+RUN npm install -g "$(node -p "require('./package.json').packageManager")"
 
-# Install dependencies
-FROM base AS deps
-COPY package.json pnpm-workspace.yaml pnpm-lock.yaml* ./
+# Manifests only, so installs stay cached until a dependency changes
+FROM base AS manifests
+COPY pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY packages/shared/package.json ./packages/shared/
 COPY packages/server/package.json ./packages/server/
 COPY packages/client/package.json ./packages/client/
+
+# All dependencies, for building
+FROM manifests AS deps
 RUN pnpm install --frozen-lockfile
+
+# Runtime dependencies of the server and shared packages only
+FROM manifests AS prod-deps
+RUN pnpm install --prod --frozen-lockfile --filter server...
 
 # Build shared
 FROM deps AS build-shared
@@ -28,15 +37,10 @@ RUN pnpm --filter client build
 
 # Production
 FROM base AS production
-COPY --from=deps /app/node_modules ./node_modules
-COPY --from=deps /app/packages/shared/node_modules ./packages/shared/node_modules
-COPY --from=deps /app/packages/server/node_modules ./packages/server/node_modules
+COPY --from=prod-deps /app ./
 COPY --from=build-shared /app/packages/shared/dist ./packages/shared/dist
-COPY --from=build-shared /app/packages/shared/package.json ./packages/shared/
 COPY --from=build-server /app/packages/server/dist ./packages/server/dist
-COPY --from=build-server /app/packages/server/package.json ./packages/server/
 COPY --from=build-client /app/packages/client/dist ./packages/client/dist
-COPY package.json pnpm-workspace.yaml ./
 
 ENV NODE_ENV=production
 ENV PORT=8080

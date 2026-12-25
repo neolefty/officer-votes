@@ -17,9 +17,17 @@ doc (or here, if it has none) and commit it, rather than leaving a separate hand
 - **30-day deletion.** Elections are deleted 30 days after creation, however active they are.
   Decide what should extend that; needed before End Election ships.
   [Plan](LONG_RUNNING_ELECTIONS_PLAN.md#settle-before-building)
+- **Catch up after reconnecting.** A phone that sleeps while a round starts or ends reconnects but
+  doesn't refetch, so it stays on the old screen until the next event or a reload. Refetch on every
+  connect. Also, one failed refetch replaces the whole screen, ballot included, with an error; keep
+  the last good state. `packages/client/src/hooks/useSSE.ts`, `pages/Election.tsx`.
 
 ## Next
 
+- **Architecture review.** Decide which structural changes to make before more is built on the
+  current shape: overlapping requests, the two database drivers, migrations, real-time events. Settle
+  the overlapping-requests question before building End Election.
+  [Findings and questions](ARCHITECTURE_REVIEW_PLAN.md)
 - **Declutter the screens.** Useful features have piled up one at a time, and the screens are
   getting crowded. Step back and design them as a whole: for each screen and role (teller,
   voter), decide what matters at that moment and what can move, collapse or go. That includes
@@ -38,6 +46,13 @@ doc (or here, if it has none) and commit it, rather than leaving a separate hand
   optional. `packages/client/src/pages/Home.tsx`.
 - **Accessibility basics.** Keep focus inside open dialogs, return it on close, announce vote
   counts, and respect reduced motion. [Checklist](ACCESSIBILITY.md#known-issues--todo)
+- **Database package upgrades.** drizzle-orm 0.45, drizzle-kit 0.31, libsql 0.18, better-sqlite3 13.
+  A trial passed build, lint and tests; check against Turso and run `db:generate` before deploying.
+- **Build tool upgrades.** Vite 8, Vitest 5, `@vitejs/plugin-react` 6. Clears most dev-only audit
+  advisories. Vitest 5 reuses existing spies, so `reveal` in `disclosure.test.ts` needs
+  `broadcast.mockClear()` after its `spyOn`.
+- **React Router 7 and Zod 4.** Separate PRs; these clear the main advisories left in production
+  packages after the database upgrades.
 - **Google sign-in (Phase 5).** Optional, so people can return on another device without a
   duplicate entry. [Spec](SOCIAL_AUTH_PLAN.md)
 
@@ -52,6 +67,8 @@ doc (or here, if it has none) and commit it, rather than leaving a separate hand
   [Rationale](LONG_RUNNING_ELECTIONS_PLAN.md#cross-cutting)
 - **Accessibility audits.** Contrast, touch targets, keyboard and screen readers.
   [Checklist](ACCESSIBILITY.md#known-issues--todo)
+- **tRPC 11 with TanStack Query 5.** Upgrade together; the tRPC client depends on the query library.
+- **Other major versions.** React 19, Express 5, Tailwind 4, ESLint 10, TypeScript 7. No urgency.
 - **PR previews for the other projects.** Finish the pomodorogue and generals-royale rollout.
   [Status](PREVIEWS_PLAN.md#remaining-steps)
 - **Preview link hardening.** Small fixes to the copied preview key and the access gate; only

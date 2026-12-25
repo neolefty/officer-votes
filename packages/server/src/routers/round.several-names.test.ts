@@ -63,6 +63,35 @@ describe('round.vote with several names', () => {
     expect(review.selection).toMatchObject({ outcome: 'tie', seatsContested: 1 });
   });
 
+  it('counts the names of one ballot when a voter sends several at once', async () => {
+    const { s, ids, roundId } = await setup();
+    const caller = s.callerFor(s.voters[0]);
+
+    const outcomes = await Promise.allSettled(
+      ['AB', 'CD', 'AC'].map((names) =>
+        caller.round.vote({ roundId, candidateIds: ids(names) })
+      )
+    );
+
+    expect(outcomes.filter((o) => o.status === 'fulfilled')).toHaveLength(1);
+    for (const o of outcomes) {
+      if (o.status === 'rejected') {
+        expect(o.reason.message).toBe('You have already voted in this round');
+      }
+    }
+    const accepted = ['AB', 'CD', 'AC'][outcomes.findIndex((o) => o.status === 'fulfilled')];
+    const votes = await votesForRound(roundId);
+    expect(votes).toHaveLength(1);
+    expect(idsOn(votes[0]).sort()).toEqual(ids(accepted).sort());
+    expect(await voteRecordsForRound(roundId)).toHaveLength(1);
+
+    const review = await s.callerFor(s.teller).round.closeVoting({ roundId });
+    expect(review.totalVotes).toBe(1);
+    expect(review.tallies.map((t) => [t.candidateName, t.count])).toEqual(
+      [...accepted].map((name) => [name, 1])
+    );
+  });
+
   it.each([
     ['too few names', 'A'],
     ['too many names', 'ABC'],
