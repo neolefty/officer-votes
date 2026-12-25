@@ -5,7 +5,8 @@ design docs.
 
 **Keeping it current:** add an item when you defer something, and remove it in the PR that
 ships it (git history is the record of what's done). When a design doc is fully shipped, move
-it to `docs/archive/`. Work already in review is listed under
+it to `docs/archive/`. When you stop partway, record the status and next step in the item's design
+doc (or here, if it has none) and commit it, rather than leaving a separate handoff note. Work already in review is listed under
 [open pull requests](https://github.com/neolefty/officer-votes/pulls), not here.
 
 ## Now
@@ -19,9 +20,9 @@ it to `docs/archive/`. Work already in review is listed under
 
 ## Next
 
-- **Copied invite link.** Add the preview key only on preview hosts, so a stray `pp` cookie
-  can't end up in a real election's link, and handle duplicate cookies. In
-  `packages/client/src/components/inviteLink.ts`.
+- **Copy button failures.** If the browser refuses clipboard access, Copy does nothing and says
+  nothing, so a teller may paste something else. Show an error or select the link. `copyLink` in
+  `packages/client/src/components/Lobby.tsx`.
 - **Round ordering.** `rounds.createdAt` is stored to the second, so two rounds started in the
   same second have no defined order, and "current round" and "latest result" depend on it.
 - **Accessibility basics.** Keep focus inside open dialogs, return it on close, announce vote
@@ -42,6 +43,8 @@ it to `docs/archive/`. Work already in review is listed under
   [Checklist](ACCESSIBILITY.md#known-issues--todo)
 - **PR previews for the other projects.** Finish the pomodorogue and generals-royale rollout.
   [Status](PREVIEWS_PLAN.md#remaining-steps)
+- **Preview link hardening.** Small fixes to the copied preview key and the access gate; only
+  previews are affected. [List](PREVIEWS_PLAN.md#link-and-gate-follow-ups)
 
 ## Ideas
 

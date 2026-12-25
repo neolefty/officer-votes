@@ -139,5 +139,3 @@ Put these in `packages/server/src/test/harness.ts`. Suggested test files:
 - **[P5] auth** — recover binds to existing `(electionId, userId)`; dedup
   enforced; `lastSeenAt` throttle; presence on connect/disconnect; unconfigured
   OAuth 404s routes and `config` returns `oauthConfigured: false`.
-</content>
-</invoke>
