@@ -4,15 +4,15 @@ import {
   buildTallies,
   compareTallies,
   countVotes,
-  getMajorityThreshold,
+  getOfficerMajority,
   getTopCandidates,
-  hasMajority,
   selectWinners,
   getRoundVacancyCount,
 } from '@officer-election/shared';
 import type {
   Candidate,
   CloseVotingResult,
+  DisclosureLevel,
   Election,
   ElectionState,
   RoundLogEntry,
@@ -21,7 +21,7 @@ import type {
   WinnerSelection,
 } from '@officer-election/shared';
 
-export { buildTallies, countVotes, getMajorityThreshold, getTopCandidates, hasMajority };
+export { buildTallies, countVotes, getOfficerMajority, getTopCandidates };
 
 export async function getElectionState(
   election: typeof schema.elections.$inferSelect,
@@ -57,11 +57,13 @@ export async function getElectionState(
   let voterStatus: { participantId: string; hasVoted: boolean }[] | undefined;
   let result: RoundResult | undefined;
   let pendingResult: CloseVotingResult | undefined;
+  let pendingDisclosure: DisclosureLevel | null | undefined;
 
   // Every teller reviews the full tally while the round awaits disclosure.
   // Teller-only: voters must not receive undisclosed tallies.
   if (pendingRound && participant.role === 'teller') {
     pendingResult = await getCloseVotingResult(pendingRound, election);
+    pendingDisclosure = pendingRound.pendingDisclosureLevel;
   }
 
   if (currentRound) {
@@ -155,6 +157,7 @@ export async function getElectionState(
     hasVoted,
     voterStatus,
     pendingResult,
+    pendingDisclosure,
     result,
     roundLog,
     serverNow: Date.now(),
@@ -194,17 +197,14 @@ export async function getCloseVotingResult(
   const nameById = new Map(participants.map((p) => [p.id, p.name]));
   const tallies = buildTallies(voteCounts, nameById);
 
-  // Majority excludes abstentions - they can't be elected
-  const majorityBase = election.bodySize || votes.length;
-  const actualVotes = tallies.filter((t) => t.candidateId !== null);
-  const topCount = actualVotes[0]?.count || 0;
+  const majority = getOfficerMajority(voteCounts, election.bodySize);
 
   return {
     electionType: 'officer',
     tallies,
     totalVotes: votes.length,
-    majorityThreshold: getMajorityThreshold(majorityBase),
-    hasMajority: hasMajority(topCount, majorityBase),
+    majorityThreshold: majority.majorityThreshold,
+    hasMajority: majority.hasMajority,
     bodySize: election.bodySize,
   };
 }
@@ -271,18 +271,14 @@ async function getRoundResult(
   const nameById = new Map(participants.map((p) => [p.id, p.name]));
   let tallies: VoteTally[] = buildTallies(voteCounts, nameById);
 
-  // Calculate majority based on bodySize if set, otherwise totalVotes
-  // Use top non-abstention vote count for majority check (abstentions can't "win")
-  const majorityBase = election.bodySize ?? votes.length;
-  const actualVotes = tallies.filter((t) => t.candidateId !== null);
-  const topCount = actualVotes[0]?.count ?? 0;
-  const hasWinnerMajority = hasMajority(topCount, majorityBase);
-  const threshold = getMajorityThreshold(majorityBase);
+  // Counted against the election's current body size, so a corrected body
+  // size recounts this round too.
+  const majority = getOfficerMajority(voteCounts, election.bodySize);
 
   // Apply disclosure level (same for every viewer): `none` withholds the
   // tally and whether anyone was elected; `top`/`top_no_count` show only the
   // top names (no abstain row), and top_no_count zeroes their counts.
-  let disclosedMajority: boolean | null = hasWinnerMajority;
+  let disclosedMajority: boolean | null = majority.hasMajority;
   if (round.disclosureLevel === 'none') {
     tallies = [];
     disclosedMajority = null;
@@ -299,7 +295,7 @@ async function getRoundResult(
     tallies,
     totalVotes: votes.length,
     hasMajority: disclosedMajority,
-    majorityThreshold: threshold,
+    majorityThreshold: majority.majorityThreshold,
   };
 }
 

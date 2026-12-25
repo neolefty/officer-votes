@@ -3,15 +3,18 @@ import { trpc } from '../trpc';
 import type { ElectionState } from '@officer-election/shared';
 import CandidateRoster from './CandidateRoster';
 import ConfirmDialog from './ConfirmDialog';
-import { getCopyUrl } from './inviteLink';
+import { QrIcon } from './InviteQrScreen';
+import { getCopyUrl, getShareUrl } from './inviteLink';
 
 interface LobbyProps {
   state: ElectionState;
   isTeller: boolean;
   onAction: () => void;
+  /** Opens the invite QR page; gets the button pressed, so focus can return to it. */
+  onShowQr: (opener: HTMLElement) => void;
 }
 
-export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
+export default function Lobby({ state, isTeller, onAction, onShowQr }: LobbyProps) {
   const [showToast, setShowToast] = useState(false);
   const [editingName, setEditingName] = useState(false);
   const [newName, setNewName] = useState('');
@@ -29,7 +32,7 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
     },
     onError: (err: { message: string }) => setParticipantError(err.message),
   };
-  const shareUrl = `${window.location.origin}/e/${state.election.code}`;
+  const shareUrl = getShareUrl(window.location.origin, state.election.code);
   const copyUrl = getCopyUrl(shareUrl, document.cookie);
 
   const promoteMutation = trpc.election.promoteToTeller.useMutation(participantActionHandlers);
@@ -112,12 +115,21 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
       <div className="bg-gray-50 rounded-xl p-4 mb-6">
         <div className="flex items-center justify-between mb-2">
           <h3 className="font-medium">Invite Link</h3>
-          <button
-            onClick={copyLink}
-            className="text-sm text-blue-600 hover:text-blue-800 py-2 px-3 sm:py-0 sm:px-0 bg-blue-50 sm:bg-transparent rounded-lg sm:rounded-none hover:bg-blue-100 sm:hover:bg-transparent"
-          >
-            Copy
-          </button>
+          <div className="flex items-center gap-2 sm:gap-4">
+            <button
+              onClick={(e) => onShowQr(e.currentTarget)}
+              className="inline-flex items-center gap-1.5 text-sm text-blue-600 hover:text-blue-800 py-2 px-3 sm:py-0 sm:px-0 bg-blue-50 sm:bg-transparent rounded-lg sm:rounded-none hover:bg-blue-100 sm:hover:bg-transparent"
+            >
+              <QrIcon />
+              QR code
+            </button>
+            <button
+              onClick={copyLink}
+              className="text-sm text-blue-600 hover:text-blue-800 py-2 px-3 sm:py-0 sm:px-0 bg-blue-50 sm:bg-transparent rounded-lg sm:rounded-none hover:bg-blue-100 sm:hover:bg-transparent"
+            >
+              Copy
+            </button>
+          </div>
         </div>
         <p className="text-sm text-gray-600 break-all">{shareUrl}</p>
       </div>
@@ -284,6 +296,10 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
                   ? `${state.election.bodySize} members (majority = ${Math.floor(state.election.bodySize / 2) + 1})`
                   : 'Not set (majority based on votes cast)'}
               </p>
+              <p className="text-xs text-gray-500 mt-1">
+                Changing this recounts every round in this election, including rounds already
+                announced.
+              </p>
             </div>
             {editingBodySize ? (
               <form
@@ -318,6 +334,8 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
                   onClick={() => {
                     setEditingBodySize(false);
                     setBodySize('');
+                    // Only clear a shown error: resetting a save in flight would hide its failure.
+                    if (setBodySizeMutation.isError) setBodySizeMutation.reset();
                   }}
                   className="text-xs text-gray-500 hover:text-gray-700 py-2 px-3 sm:py-0 sm:px-0 bg-gray-100 sm:bg-transparent rounded-lg sm:rounded-none hover:bg-gray-200 sm:hover:bg-transparent"
                 >
@@ -329,6 +347,7 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
                 onClick={() => {
                   setEditingBodySize(true);
                   setBodySize(state.election.bodySize?.toString() || '');
+                  if (setBodySizeMutation.isError) setBodySizeMutation.reset();
                 }}
                 className="text-sm text-blue-600 hover:text-blue-800 py-2 px-3 sm:py-0 sm:px-0 bg-blue-50 sm:bg-transparent rounded-lg sm:rounded-none hover:bg-blue-100 sm:hover:bg-transparent"
               >
@@ -336,6 +355,11 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
               </button>
             )}
           </div>
+          {setBodySizeMutation.isError && (
+            <div role="alert" className="bg-red-50 text-red-800 rounded-lg p-3 mt-3 text-sm">
+              Number of Members was not saved: {setBodySizeMutation.error.message}
+            </div>
+          )}
         </div>
       )}
 

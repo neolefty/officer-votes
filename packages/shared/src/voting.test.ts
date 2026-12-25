@@ -5,6 +5,7 @@ import {
   compareTallies,
   hasMajority,
   getMajorityThreshold,
+  getOfficerMajority,
   getTopCandidates,
   selectWinners,
   getRoundVacancyCount,
@@ -129,6 +130,67 @@ describe('getMajorityThreshold', () => {
 
   it('returns ceil-half for odd bases', () => {
     expect(getMajorityThreshold(9)).toBe(5);
+  });
+});
+
+describe('getOfficerMajority', () => {
+  const counts = (entries: [string | null, number][]) => new Map(entries);
+
+  it('uses the body size as the base when it is set', () => {
+    expect(getOfficerMajority(counts([['a', 3]]), 5)).toEqual({
+      majorityBase: 5,
+      topCount: 3,
+      hasMajority: true,
+      majorityThreshold: 3,
+    });
+    expect(getOfficerMajority(counts([['a', 3]]), 9)).toEqual({
+      majorityBase: 9,
+      topCount: 3,
+      hasMajority: false,
+      majorityThreshold: 5,
+    });
+  });
+
+  it('falls back to votes cast, abstentions included, when no body size is set', () => {
+    for (const unset of [null, undefined]) {
+      expect(getOfficerMajority(counts([['a', 2], ['b', 1], [null, 1]]), unset)).toEqual({
+        majorityBase: 4,
+        topCount: 2,
+        hasMajority: false,
+        majorityThreshold: 3,
+      });
+    }
+  });
+
+  it('never counts abstentions toward a majority', () => {
+    // 3 abstentions outnumber the 2 votes for a name, but nobody is elected.
+    const result = getOfficerMajority(counts([[null, 3], ['a', 2]]), null);
+    expect(result.topCount).toBe(2);
+    expect(result.hasMajority).toBe(false);
+  });
+
+  it('reports no majority when only abstentions or no votes were cast', () => {
+    expect(getOfficerMajority(counts([[null, 4]]), null).hasMajority).toBe(false);
+    expect(getOfficerMajority(counts([]), null)).toEqual({
+      majorityBase: 0,
+      topCount: 0,
+      hasMajority: false,
+      majorityThreshold: 1,
+    });
+  });
+
+  it('exactly half is not a majority', () => {
+    expect(getOfficerMajority(counts([['a', 2], ['b', 2]]), null).hasMajority).toBe(false);
+    expect(getOfficerMajority(counts([['a', 4]]), 8).hasMajority).toBe(false);
+  });
+
+  it('a tie is never a majority, even when votes cast exceed the body size', () => {
+    // 2 is more than half of 3, but two names have it.
+    expect(getOfficerMajority(counts([['a', 2], ['b', 2]]), 3).hasMajority).toBe(false);
+    expect(getOfficerMajority(counts([['c', 1], ['a', 2], ['b', 2]]), 3).hasMajority).toBe(false);
+    // A tie below the most votes, or with abstentions, doesn't matter.
+    expect(getOfficerMajority(counts([['b', 1], ['c', 1], ['a', 2]]), 3).hasMajority).toBe(true);
+    expect(getOfficerMajority(counts([[null, 2], ['a', 2]]), 3).hasMajority).toBe(true);
   });
 });
 

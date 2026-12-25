@@ -16,6 +16,7 @@ Tellers are trusted: the app is a streamlined, flexible tool that supports a lar
 - **Set aside a participant** - Tellers can set aside (and restore) a participant, withdrawing their ballot even mid-round
 - **Round closing time** - Set a closing time; once it passes, vote changes lock ("closing soon") while voting stays open until the teller closes
 - **Body size support** - Optional fixed body size for majority calculation (officer elections)
+- **Invite by link or QR code** - Copy the invite link, or show a full-screen QR code to scan from a phone or projector
 - **Mobile-friendly** - Responsive design works on any device
 
 Not yet shipped: ending an election and optional Google sign-in — see [Planned](#planned).

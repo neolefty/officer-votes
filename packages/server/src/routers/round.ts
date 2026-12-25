@@ -9,13 +9,14 @@ import {
   ChangeVoteSchema,
   RetractVoteSchema,
   EndRoundSchema,
+  SelectDisclosureSchema,
   CancelRoundSchema,
   CloseVotingSchema,
   SetRoundClosesAtSchema,
 } from '@officer-election/shared';
 import type { CloseVotingResult } from '@officer-election/shared';
 import { sseManager } from '../sse.js';
-import { getElectionState, getCloseVotingResult, countVotes, hasMajority } from '../utils.js';
+import { getElectionState, getCloseVotingResult, countVotes, getOfficerMajority } from '../utils.js';
 
 // Validate that candidateId is a legal choice for this round. Pool depends on
 // round.electionType: by_election => candidates roster (+ per-round eligibility),
@@ -533,6 +534,34 @@ export const roundRouter = router({
       return getCloseVotingResult(round, ctx.election);
     }),
 
+  // A teller highlighted a disclosure option on the shared review. Nothing is
+  // shared yet; this only keeps every teller's screen on the same option. Last
+  // pick stands. The broadcast names the round only, never the level: it goes
+  // to voters too, and tellers read the level from their own election state.
+  selectDisclosure: tellerProcedure
+    .input(SelectDisclosureSchema)
+    .mutation(async ({ input, ctx }) => {
+      const updated = await db
+        .update(schema.rounds)
+        .set({ pendingDisclosureLevel: input.disclosureLevel })
+        .where(
+          and(
+            eq(schema.rounds.id, input.roundId),
+            eq(schema.rounds.electionId, ctx.election.id),
+            eq(schema.rounds.status, 'closed')
+          )
+        )
+        .returning();
+
+      if (updated.length === 0) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Round not found or not awaiting sharing' });
+      }
+
+      sseManager.broadcast(ctx.election.id, 'disclosure_selected', { roundId: input.roundId });
+
+      return { success: true };
+    }),
+
   end: tellerProcedure
     .input(EndRoundSchema)
     .mutation(async ({ input, ctx }) => {
@@ -559,18 +588,12 @@ export const roundRouter = router({
           where: eq(schema.votes.roundId, input.roundId),
         });
 
-        const voteCounts = countVotes(votes);
-        const majorityBase = ctx.election.bodySize || votes.length;
-        // Exclude abstentions (null key), matching closeVoting/getRoundResult:
-        // an abstain "majority" elects nobody.
-        const topCount = Math.max(
-          0,
-          ...Array.from(voteCounts)
-            .filter(([candidateId]) => candidateId !== null)
-            .map(([, count]) => count)
+        const { hasMajority, majorityBase } = getOfficerMajority(
+          countVotes(votes),
+          ctx.election.bodySize
         );
 
-        if (!hasMajority(topCount, majorityBase)) {
+        if (!hasMajority) {
           const baseDesc = ctx.election.bodySize
             ? `${ctx.election.bodySize}-member body`
             : `${votes.length} votes cast`;

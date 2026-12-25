@@ -59,6 +59,11 @@ export const EndRoundSchema = z.object({
   disclosureLevel: DisclosureLevel,
 });
 
+export const SelectDisclosureSchema = z.object({
+  roundId: z.string(),
+  disclosureLevel: DisclosureLevel,
+});
+
 export const CancelRoundSchema = z.object({
   roundId: z.string(),
 });

@@ -1,7 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { seed, expectTRPCError, db, schema } from '../test/harness.js';
 import type { Seeded } from '../test/harness.js';
+import { sseManager } from '../sse.js';
 
 function countFor(result: { tallies: { candidateId: string | null; count: number }[] }, candidateId: string | null) {
   return result.tallies.find((t) => t.candidateId === candidateId)?.count ?? 0;
@@ -130,6 +131,129 @@ describe('shared teller review of a closed round', () => {
     expect(state.pendingRound).toBeNull();
     expect(state.pendingResult).toBeUndefined();
     expect(state.result?.round.disclosureLevel).toBe('top');
+  });
+
+  describe('the highlighted disclosure option', () => {
+    it('starts unset and follows the last teller to pick', async () => {
+      const { s, secondTeller } = await seedClosed();
+      const roundId = s.round!.id;
+      expect((await s.callerFor(s.teller).election.get()).pendingDisclosure).toBeNull();
+
+      await s.callerFor(s.teller).round.selectDisclosure({ roundId, disclosureLevel: 'all' });
+      expect((await s.callerFor(secondTeller).election.get()).pendingDisclosure).toBe('all');
+
+      await s.callerFor(secondTeller).round.selectDisclosure({ roundId, disclosureLevel: 'none' });
+      expect((await s.callerFor(s.teller).election.get()).pendingDisclosure).toBe('none');
+    });
+
+    it('shares nothing: the round stays closed and voters learn no level', async () => {
+      const { s } = await seedClosed();
+      const roundId = s.round!.id;
+      const broadcast = vi.spyOn(sseManager, 'broadcast');
+
+      await s.callerFor(s.teller).round.selectDisclosure({ roundId, disclosureLevel: 'all' });
+
+      // The broadcast reaches voters, so it names the round and nothing else.
+      const calls = broadcast.mock.calls.filter(([, event]) => event === 'disclosure_selected');
+      expect(calls.map(([, , data]) => data)).toEqual([{ roundId }]);
+      broadcast.mockRestore();
+
+      const state = await s.callerFor(s.voters[1]).election.get();
+      expect(state.pendingRound?.status).toBe('closed');
+      expect(state.pendingRound?.disclosureLevel).toBeNull();
+      expect(state.pendingDisclosure).toBeUndefined();
+      expect(state.pendingResult).toBeUndefined();
+      expect(JSON.stringify(state)).not.toContain('pendingDisclosure');
+    });
+
+    it('does not decide what is shared: the level passed to Share stands', async () => {
+      const { s } = await seedClosed();
+      const roundId = s.round!.id;
+      const teller = s.callerFor(s.teller);
+      await teller.round.selectDisclosure({ roundId, disclosureLevel: 'all' });
+      await teller.round.end({ roundId, disclosureLevel: 'none' });
+
+      const state = await teller.election.get();
+      expect(state.result?.round.disclosureLevel).toBe('none');
+      expect(state.pendingDisclosure).toBeUndefined();
+    });
+
+    it('is teller-only', async () => {
+      const { s } = await seedClosed();
+      await expectTRPCError(
+        s.callerFor(s.voters[1]).round.selectDisclosure({
+          roundId: s.round!.id,
+          disclosureLevel: 'all',
+        }),
+        'FORBIDDEN'
+      );
+    });
+
+    it('is refused unless the round is closed and awaiting sharing', async () => {
+      const open = await seed();
+      await expectTRPCError(
+        open.callerFor(open.teller).round.selectDisclosure({
+          roundId: open.round!.id,
+          disclosureLevel: 'all',
+        }),
+        'NOT_FOUND'
+      );
+
+      const { s } = await seedClosed();
+      const teller = s.callerFor(s.teller);
+      await teller.round.end({ roundId: s.round!.id, disclosureLevel: 'top' });
+      await expectTRPCError(
+        teller.round.selectDisclosure({ roundId: s.round!.id, disclosureLevel: 'all' }),
+        'NOT_FOUND'
+      );
+    });
+  });
+
+  // seedClosed gives one name 2 of 2 votes: a majority until the body size is 9.
+  describe('the highlighted option when the body size changes', () => {
+    async function setBodySize(s: Seeded, bodySize: number | null) {
+      await s.callerFor(s.teller).election.setBodySize({ bodySize });
+      const [election] = await db
+        .select()
+        .from(schema.elections)
+        .where(eq(schema.elections.id, s.election.id));
+      // Callers read this object, as a real request reads the row afresh.
+      Object.assign(s.election, election);
+    }
+    const pendingFor = async (s: Seeded, who: Seeded['teller']) =>
+      (await s.callerFor(who).election.get()).pendingDisclosure;
+
+    it('keeps the default as the pick when the majority is lost, for every teller', async () => {
+      const { s, secondTeller } = await seedClosed();
+      await setBodySize(s, 9);
+
+      expect(await pendingFor(s, s.teller)).toBe('top_no_count');
+      expect(await pendingFor(s, secondTeller)).toBe('top_no_count');
+      expect(await pendingFor(s, s.voters[1])).toBeUndefined();
+    });
+
+    it('stays unset while the majority stands', async () => {
+      const { s } = await seedClosed();
+      await setBodySize(s, 3);
+      expect(await pendingFor(s, s.teller)).toBeNull();
+    });
+
+    it('stays unset when there was no majority to lose', async () => {
+      const s = await seed({ voters: 3, bodySize: 9 });
+      await s.callerFor(s.voters[0]).round.vote({ roundId: s.round!.id, candidateId: s.teller.id });
+      await s.callerFor(s.teller).round.closeVoting({ roundId: s.round!.id });
+      await setBodySize(s, 7);
+      expect(await pendingFor(s, s.teller)).toBeNull();
+    });
+
+    it("leaves a teller's own pick alone", async () => {
+      const { s } = await seedClosed();
+      await s
+        .callerFor(s.teller)
+        .round.selectDisclosure({ roundId: s.round!.id, disclosureLevel: 'none' });
+      await setBodySize(s, 9);
+      expect(await pendingFor(s, s.teller)).toBe('none');
+    });
   });
 
   it('still rejects sharing a round that was cancelled', async () => {

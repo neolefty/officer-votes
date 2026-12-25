@@ -20,11 +20,19 @@ doc (or here, if it has none) and commit it, rather than leaving a separate hand
 
 ## Next
 
+- **Declutter the screens.** Useful features have piled up one at a time, and the screens are
+  getting crowded. Step back and design them as a whole: for each screen and role (teller,
+  voter), decide what matters at that moment and what can move, collapse or go. That includes
+  the amount of text: the landing page, for example, is long, though what's below the fold
+  matters less. Needs a design pass before any code.
 - **Copy button failures.** If the browser refuses clipboard access, Copy does nothing and says
   nothing, so a teller may paste something else. Show an error or select the link. `copyLink` in
   `packages/client/src/components/Lobby.tsx`.
 - **Round ordering.** `rounds.createdAt` is stored to the second, so two rounds started in the
   same second have no defined order, and "current round" and "latest result" depend on it.
+- **Number of Members hint.** The create form says a blank field counts a majority against votes
+  cast, but not that officers need a majority of the full membership. Add that, and keep the field
+  optional. `packages/client/src/pages/Home.tsx`.
 - **Accessibility basics.** Keep focus inside open dialogs, return it on close, announce vote
   counts, and respect reduced motion. [Checklist](ACCESSIBILITY.md#known-issues--todo)
 - **Google sign-in (Phase 5).** Optional, so people can return on another device without a
@@ -53,8 +61,9 @@ Not committed to; each has open questions.
 - **In-app guidance reader.** Study material on Bahá'í elections, readable without leaving the
   app. Design direction agreed; check republication terms first.
   [Design](IN_APP_GUIDANCE_PLAN.md)
-- **Minority provision for ties.** Resolve a tie without a re-vote when exactly one of those
-  tied belongs to a minority. [Exploration](MINORITY_TIEBREAK_DESIGN.md)
+- **Minority provision for ties.** In a by-election tie, let tellers record who was elected
+  without a re-vote. They decide; the app never asks for anyone's minority status.
+  [Notes](MINORITY_TIEBREAK_DESIGN.md)
 - **Ballots with several names.** With several vacancies, each ballot still holds one name.
   Decide whether voters should name as many people as there are vacancies.
 - **Adding many names at once** to a by-election's Eligible Members list.

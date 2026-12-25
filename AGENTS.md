@@ -29,8 +29,8 @@ SQLite in dev, Turso in prod.
 
 - Import shared types/schemas from `@officer-election/shared`; don't redefine them locally.
 - Pure vote-counting logic lives in `packages/shared/src/voting.ts` (`countVotes`,
-  `buildTallies`, `hasMajority`, `getMajorityThreshold`, `getTopCandidates`, `selectWinners`),
-  unit-tested in `voting.test.ts`. The server re-exports these via `src/utils.ts`.
+  `buildTallies`, `getOfficerMajority`, `getTopCandidates`, `selectWinners`), unit-tested in
+  `voting.test.ts`. Decide officer majority only through `getOfficerMajority`.
 - tRPC routers are in `packages/server/src/routers/`. Auth tiers (`src/trpc.ts`):
   `publicProcedure`, `authedProcedure` (any participant), `tellerProcedure` (teller-only).
   Pick the right tier for every procedure.
@@ -82,7 +82,7 @@ internal names.
   majority to elect; by-elections use the `candidates` list and elect those with the most votes,
   up to `vacancyCount`, with a re-vote among those tied for the last vacancy.
 - **Majority** = more than half (> 50%) of the base, where base = `election.bodySize` if set,
-  else total votes cast.
+  else total votes cast. A tie for the most votes is never a majority.
 - **Disclosure levels:** `top` (those with the most votes, with counts), `top_no_count` (those
   elected, without counts — officer rounds require a majority for it; by-elections allow it),
   `all` (full tally), `none`.
@@ -121,6 +121,18 @@ down on close. See `scripts/preview/README.md` for architecture and operations.
 Previews are keyed on PR number, so branch names need no DNS-related conventions.
 For interactive multi-device testing of a change, push a PR and use its preview
 link rather than localhost.
+
+**Try it on the preview:** put a section with this heading at the top of every PR description,
+written for someone who has forgotten the feature.
+
+- Start with the setup: election type, who's needed (e.g. "2 tellers, 1 voter"), and any state
+  to reach first.
+- Then give 2–6 checkboxes, each one action and what you should see. Use the button names shown
+  on screen.
+- Cover what changed, the likeliest thing to break, and anything not yet checked in a browser.
+  Skip what the automated tests already prove.
+- If nothing is visible, say so in one line, with a quick smoke check if useful.
+- Update it when later pushes change the behavior.
 
 ## Review guidelines
 

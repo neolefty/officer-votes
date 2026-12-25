@@ -1,6 +1,6 @@
 import { TRPCError } from '@trpc/server';
 import { nanoid, customAlphabet } from 'nanoid';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, isNull } from 'drizzle-orm';
 import { router, publicProcedure, authedProcedure, tellerProcedure } from '../trpc.js';
 import { db, schema } from '../db/index.js';
 import {
@@ -15,12 +15,51 @@ import {
   ELECTION_EXPIRY_DAYS,
 } from '@officer-election/shared';
 import { sseManager } from '../sse.js';
-import { getElectionState } from '../utils.js';
+import { getCloseVotingResult, getElectionState } from '../utils.js';
 import { maybeCleanupExpired } from '../cleanup.js';
 import { broadcastVoteStatus } from './round.js';
 
 const generateCode = customAlphabet('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', ELECTION_CODE_LENGTH);
 const generateToken = customAlphabet('abcdefghijklmnopqrstuvwxyz0123456789', TOKEN_LENGTH);
+
+/**
+ * Until a teller picks, a review with a majority highlights "who was elected
+ * only". If a new body size removes that majority, store the option as the pick,
+ * so tellers are asked to choose again instead of the default quietly moving to
+ * one that reveals counts.
+ */
+async function keepHighlightIfMajorityLost(
+  election: typeof schema.elections.$inferSelect,
+  bodySize: number | null
+) {
+  const unpicked = await db.query.rounds.findMany({
+    where: and(
+      eq(schema.rounds.electionId, election.id),
+      eq(schema.rounds.electionType, 'officer'),
+      eq(schema.rounds.status, 'closed'),
+      isNull(schema.rounds.pendingDisclosureLevel)
+    ),
+  });
+
+  for (const round of unpicked) {
+    const before = await getCloseVotingResult(round, election);
+    const after = await getCloseVotingResult(round, { ...election, bodySize });
+    if (before.electionType !== 'officer' || after.electionType !== 'officer') continue;
+    if (!before.hasMajority || after.hasMajority) continue;
+
+    await db
+      .update(schema.rounds)
+      .set({ pendingDisclosureLevel: 'top_no_count' })
+      // Conditional, so a teller's pick made meanwhile stands.
+      .where(
+        and(
+          eq(schema.rounds.id, round.id),
+          eq(schema.rounds.status, 'closed'),
+          isNull(schema.rounds.pendingDisclosureLevel)
+        )
+      );
+  }
+}
 
 export const electionRouter = router({
   create: publicProcedure
@@ -346,6 +385,8 @@ export const electionRouter = router({
   setBodySize: tellerProcedure
     .input(SetBodySizeSchema)
     .mutation(async ({ input, ctx }) => {
+      await keepHighlightIfMajorityLost(ctx.election, input.bodySize);
+
       await db
         .update(schema.elections)
         .set({ bodySize: input.bodySize })

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { selectView, type ViewToggles } from './selectView';
+import { selectDisclosure, selectView, type ViewToggles } from './selectView';
 import {
   makeCloseVotingResult,
   makeOfficerResult,
@@ -9,7 +9,7 @@ import {
   makeTellerState,
 } from '../test/fixtures';
 
-const LATEST: ViewToggles = { showLog: false, showLobby: false, changing: false };
+const LATEST: ViewToggles = { showLog: false, showLobby: false, changing: false, qrOpen: false };
 
 const votingRound = makeRound({ id: 'r-open', status: 'voting' });
 const closedRound = makeRound({ id: 'r-closed', status: 'closed' });
@@ -147,7 +147,13 @@ describe('selectView', () => {
         kind: 'teller_review',
         round: closedRound,
         results: pendingResult,
+        selectedDisclosure: selectDisclosure(pendingResult, undefined),
       });
+    });
+
+    it('highlights the option a teller picked', () => {
+      const view = selectView({ ...tellerState, pendingDisclosure: 'all' }, LATEST);
+      expect(view.main).toMatchObject({ kind: 'teller_review', selectedDisclosure: 'all' });
     });
 
     it('prefers the review over an earlier result', () => {
@@ -188,6 +194,7 @@ describe('selectView', () => {
         showLog: true,
         showLobby: true,
         changing: true,
+        qrOpen: true,
       });
       expect(view.main).toEqual({ kind: 'log' });
     });
@@ -237,5 +244,79 @@ describe('selectView', () => {
     const me = makeParticipant('me', { name: 'Dana' });
     expect(selectView(makeState({ participants: [me] }), LATEST).me).toEqual(me);
     expect(selectView(makeState({ participants: [] }), LATEST).me).toBeUndefined();
+  });
+
+  describe('with the invite QR page open', () => {
+    const QR: ViewToggles = { ...LATEST, qrOpen: true };
+    const pending = { pendingRound: closedRound, pendingResult: makeCloseVotingResult() };
+
+    it('keeps it up for a teller through every stage of a round', () => {
+      const stages = [
+        {},
+        { currentRound: votingRound },
+        { currentRound: votingRound, hasVoted: true },
+        pending,
+        { result: revealedResult },
+      ];
+      for (const stage of stages) {
+        expect(selectView(makeTellerState(stage), QR).showInviteQr).toBe(true);
+      }
+    });
+
+    it('shows it to a voter over the lobby and the Participants tab', () => {
+      expect(selectView(makeState(), QR).showInviteQr).toBe(true);
+      expect(
+        selectView(makeState({ result: revealedResult }), { ...QR, showLobby: true }).showInviteQr
+      ).toBe(true);
+    });
+
+    it('gives way to the ballot when a round starts for a voter', () => {
+      const view = selectView(makeState({ currentRound: votingRound }), QR);
+      expect(view.showInviteQr).toBe(false);
+      expect(view.main.kind).toBe('ballot');
+    });
+
+    it('follows the current role if it changes mid-round', () => {
+      expect(selectView(makeTellerState({ currentRound: votingRound }), QR).showInviteQr).toBe(true);
+      expect(selectView(makeState({ currentRound: votingRound }), QR).showInviteQr).toBe(false);
+    });
+
+    it('stays closed unless it was opened', () => {
+      expect(selectView(makeTellerState(), LATEST).showInviteQr).toBe(false);
+      expect(selectView(makeState(), LATEST).showInviteQr).toBe(false);
+    });
+  });
+});
+
+describe('selectDisclosure', () => {
+  const majority = makeCloseVotingResult();
+  const noMajority = { ...majority, hasMajority: false };
+  const byElection = {
+    electionType: 'by_election' as const,
+    tallies: [],
+    totalVotes: 0,
+    selection: { outcome: 'no_votes' as const },
+    vacancyCount: 1,
+  };
+
+  it('defaults to announcing who was elected when an officer round has a majority', () => {
+    expect(selectDisclosure(majority, null)).toBe('top_no_count');
+  });
+
+  it('defaults to most votes with counts when there is no majority', () => {
+    expect(selectDisclosure(noMajority, undefined)).toBe('top');
+  });
+
+  it('defaults a by-election to counts', () => {
+    expect(selectDisclosure(byElection, null)).toBe('top');
+  });
+
+  it('follows the option a teller picked', () => {
+    expect(selectDisclosure(majority, 'none')).toBe('none');
+    expect(selectDisclosure(byElection, 'top_no_count')).toBe('top_no_count');
+  });
+
+  it('highlights nothing when the pick needs a majority the round no longer has', () => {
+    expect(selectDisclosure(noMajority, 'top_no_count')).toBeNull();
   });
 });

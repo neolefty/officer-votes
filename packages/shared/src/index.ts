@@ -22,6 +22,7 @@ export {
   compareTallies,
   hasMajority,
   getMajorityThreshold,
+  getOfficerMajority,
   getTopCandidates,
   selectWinners,
   getRoundVacancyCount,
