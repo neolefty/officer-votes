@@ -50,6 +50,8 @@ proposal to store the base on the round when voting closes. The owner decided ag
 - **Abstentions never count toward a majority.** The three copies had drifted on this once
   (`round.end` counted abstentions until 4f53783 fixed it on main). The shared helper keeps them
   from drifting again.
+- **A tie is never a majority.** If more votes are cast than the body size, two names can each
+  pass half of it (2-2 with a body size of 3). Neither is elected.
 - **Hint under Number of Members** (`packages/client/src/components/Lobby.tsx`): *"Changing this
   recounts every round in this election, including rounds already announced."*
 - **Tests.** `packages/server/src/routers/round.body-size-history.test.ts` pins the live

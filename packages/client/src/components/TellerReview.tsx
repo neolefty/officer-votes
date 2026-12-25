@@ -105,6 +105,7 @@ function OfficerTellerView({
 }: {
   results: Extract<CloseVotingResult, { electionType: 'officer' }>;
 }) {
+  const topCount = results.tallies.find((t) => t.candidateId !== null)?.count;
   return (
     <div className="bg-gray-50 rounded-lg p-4 mb-4">
       <p className="text-xs text-gray-500 mb-2">
@@ -113,7 +114,9 @@ function OfficerTellerView({
       </p>
       <div className="space-y-2">
         {results.tallies.map((t) => {
-          const isMajority = t.candidateId !== null && t.count >= results.majorityThreshold;
+          // hasMajority means exactly one name has the most votes, so only that name is badged.
+          const isMajority =
+            results.hasMajority && t.candidateId !== null && t.count === topCount;
           return (
             <div key={t.candidateId || 'abstain'} className="flex items-center justify-between">
               <span className={isMajority ? 'font-medium' : ''}>{t.candidateName || 'Abstain'}</span>

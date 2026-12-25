@@ -71,6 +71,8 @@ export function getMajorityThreshold(majorityBase: number): number {
  * - Base = `bodySize` if set, else total votes cast (abstentions included).
  * - `topCount` is the highest count for a name. Abstentions never count toward
  *   a majority, however many there are.
+ * - A tie for the most votes is never a majority. When more votes are cast than
+ *   `bodySize`, two names can each pass half of it; neither is elected.
  *
  * `bodySize` is the election's current value: correcting it recounts every
  * round, past ones included (see BODY_SIZE_HISTORY_DESIGN.md).
@@ -81,15 +83,22 @@ export function getOfficerMajority(
 ): { majorityBase: number; topCount: number; hasMajority: boolean; majorityThreshold: number } {
   let totalVotes = 0;
   let topCount = 0;
+  let namesAtTop = 0;
   for (const [candidateId, count] of voteCounts) {
     totalVotes += count;
-    if (candidateId !== null && count > topCount) topCount = count;
+    if (candidateId === null) continue;
+    if (count > topCount) {
+      topCount = count;
+      namesAtTop = 1;
+    } else if (count === topCount) {
+      namesAtTop += 1;
+    }
   }
   const majorityBase = bodySize || totalVotes;
   return {
     majorityBase,
     topCount,
-    hasMajority: hasMajority(topCount, majorityBase),
+    hasMajority: namesAtTop === 1 && hasMajority(topCount, majorityBase),
     majorityThreshold: getMajorityThreshold(majorityBase),
   };
 }

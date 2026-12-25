@@ -129,3 +129,25 @@ describe('abstentions and the top_no_count check', () => {
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   });
 });
+
+describe('a tie when more votes are cast than the body size', () => {
+  it('is not a majority in the review, at reveal or in the result', async () => {
+    // 2-2 with a body size of 3: each name passes half of 3, but neither is elected.
+    const s = await seed({ voters: 4, bodySize: 3 });
+    const teller = s.callerFor(s.teller);
+    for (const [i, v] of s.voters.entries()) {
+      await s.callerFor(v).round.vote({ roundId: s.round!.id, candidateId: s.voters[i % 2].id });
+    }
+
+    const review = await teller.round.closeVoting({ roundId: s.round!.id });
+    expect(review).toMatchObject({ electionType: 'officer', hasMajority: false });
+    await expect(
+      teller.round.end({ roundId: s.round!.id, disclosureLevel: 'top_no_count' })
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+
+    await teller.round.end({ roundId: s.round!.id, disclosureLevel: 'top' });
+    const { logged, latest } = await officerLogResult(s, s.voters[0]);
+    expect(logged.hasMajority).toBe(false);
+    expect(latest.hasMajority).toBe(false);
+  });
+});

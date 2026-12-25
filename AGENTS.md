@@ -82,7 +82,7 @@ internal names.
   majority to elect; by-elections use the `candidates` list and elect those with the most votes,
   up to `vacancyCount`, with a re-vote among those tied for the last vacancy.
 - **Majority** = more than half (> 50%) of the base, where base = `election.bodySize` if set,
-  else total votes cast.
+  else total votes cast. A tie for the most votes is never a majority.
 - **Disclosure levels:** `top` (those with the most votes, with counts), `top_no_count` (those
   elected, without counts — officer rounds require a majority for it; by-elections allow it),
   `all` (full tally), `none`.

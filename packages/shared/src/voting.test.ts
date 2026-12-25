@@ -182,6 +182,15 @@ describe('getOfficerMajority', () => {
     expect(getOfficerMajority(counts([['a', 2], ['b', 2]]), null).hasMajority).toBe(false);
     expect(getOfficerMajority(counts([['a', 4]]), 8).hasMajority).toBe(false);
   });
+
+  it('a tie is never a majority, even when votes cast exceed the body size', () => {
+    // 2 is more than half of 3, but two names have it.
+    expect(getOfficerMajority(counts([['a', 2], ['b', 2]]), 3).hasMajority).toBe(false);
+    expect(getOfficerMajority(counts([['c', 1], ['a', 2], ['b', 2]]), 3).hasMajority).toBe(false);
+    // A tie below the most votes, or with abstentions, doesn't matter.
+    expect(getOfficerMajority(counts([['b', 1], ['c', 1], ['a', 2]]), 3).hasMajority).toBe(true);
+    expect(getOfficerMajority(counts([[null, 2], ['a', 2]]), 3).hasMajority).toBe(true);
+  });
 });
 
 describe('getTopCandidates', () => {
