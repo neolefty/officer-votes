@@ -26,12 +26,6 @@ export default function Election() {
   const qrOpenerRef = useRef<HTMLElement | null>(null);
   const mainRef = useRef<HTMLElement>(null);
   const [runoffRequest, setRunoffRequest] = useState<RevoteRequest | null>(null);
-  // Kept after the dialog opens: under `none` this page alone knows of the tie.
-  const [sharedTie, setSharedTie] = useState<RevoteRequest | null>(null);
-  const handleTieRunoff = useCallback((request: RevoteRequest) => {
-    setRunoffRequest(request);
-    setSharedTie(request);
-  }, []);
   const clearRunoffRequest = useCallback(() => setRunoffRequest(null), []);
 
   const hasToken = !!getToken();
@@ -244,7 +238,7 @@ export default function Election() {
             results={main.results}
             selectedDisclosure={main.selectedDisclosure}
             onAction={() => refetch()}
-            onTieRunoff={handleTieRunoff}
+            onTieRunoff={setRunoffRequest}
           />
         ) : main.kind === 'preparing_results' ? (
           <WaitingForDisclosure round={main.round} />
@@ -258,7 +252,6 @@ export default function Election() {
           state={state}
           onAction={() => refetch()}
           runoffRequest={runoffRequest}
-          sharedTie={sharedTie}
           onRunoffHandled={clearRunoffRequest}
         />
       )}

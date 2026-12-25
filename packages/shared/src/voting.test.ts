@@ -10,6 +10,7 @@ import {
   selectWinners,
   getRoundVacancyCount,
   getNamesPerBallot,
+  getRevoteNeeded,
 } from './voting.js';
 
 describe('countVotes', () => {
@@ -461,5 +462,27 @@ describe('selectWinners for a re-vote (count = vacancies still open)', () => {
       outcome: 'decisive',
       winners: [tally('c', 2)],
     });
+  });
+});
+
+describe('getRevoteNeeded', () => {
+  const t = (id: string, count: number) => ({ candidateId: id, candidateName: id, count });
+
+  it('after a tie: those tied, for the vacancies still open', () => {
+    const selection = selectWinners([t('a', 3), t('b', 1), t('c', 1)], 2);
+    expect(getRevoteNeeded(selection, null, 2)).toEqual({
+      candidateIds: ['b', 'c'],
+      vacancyCount: 1,
+    });
+  });
+
+  it('repeats a re-vote that drew no votes, but not a first round', () => {
+    const none = selectWinners([], 1);
+    expect(getRevoteNeeded(none, ['b', 'c'], 1)).toEqual({ candidateIds: ['b', 'c'], vacancyCount: 1 });
+    expect(getRevoteNeeded(none, null, 2)).toBeNull();
+  });
+
+  it('is null when everyone was elected outright', () => {
+    expect(getRevoteNeeded(selectWinners([t('b', 2), t('c', 1)], 1), ['b', 'c'], 1)).toBeNull();
   });
 });

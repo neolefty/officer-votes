@@ -88,7 +88,8 @@ internal names.
   else total votes cast. A tie for the most votes is never a majority.
 - **Disclosure levels:** `top` (those with the most votes, with counts), `top_no_count` (those
   elected, without counts — officer rounds require a majority for it; by-elections allow it),
-  `all` (full tally), `none`.
+  `all` (full tally), `none`. After `none`, tellers alone are still told of a needed by-election
+  re-vote (`undisclosedRevote`: names and vacancies, no counts).
 - **Voting flow:** teller starts a round → participants vote/abstain (and may change or retract
   while open) → teller closes → reviews results privately → picks a disclosure level → results
   revealed accordingly.

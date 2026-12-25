@@ -27,5 +27,6 @@ export {
   selectWinners,
   getRoundVacancyCount,
   getNamesPerBallot,
+  getRevoteNeeded,
 } from './voting.js';
-export type { Ballot, WinnerSelection } from './voting.js';
+export type { Ballot, RevoteNeeded, WinnerSelection } from './voting.js';

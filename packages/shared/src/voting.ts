@@ -169,6 +169,34 @@ export type WinnerSelection =
     }
   | { outcome: 'no_votes' };
 
+/** Who a needed re-vote lists, and how many vacancies it fills. */
+export interface RevoteNeeded {
+  candidateIds: string[];
+  vacancyCount: number;
+}
+
+/**
+ * The re-vote a by-election round leaves needed, or null: among those tied, for
+ * the vacancies still open; or, when a re-vote itself drew no votes, the same
+ * re-vote again. (A first round without votes is simply run again.)
+ */
+export function getRevoteNeeded(
+  selection: WinnerSelection,
+  eligibleCandidateIds: string[] | null,
+  roundVacancyCount: number
+): RevoteNeeded | null {
+  if (selection.outcome === 'tie') {
+    return {
+      candidateIds: selection.tiedCandidates.flatMap((t) => t.candidateId ?? []),
+      vacancyCount: selection.seatsContested,
+    };
+  }
+  if (selection.outcome === 'no_votes' && eligibleCandidateIds) {
+    return { candidateIds: eligibleCandidateIds, vacancyCount: roundVacancyCount };
+  }
+  return null;
+}
+
 /**
  * Select winners for a by-election round.
  *

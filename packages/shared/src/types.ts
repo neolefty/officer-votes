@@ -5,7 +5,7 @@ import type {
   DisclosureLevel as DisclosureLevelSchema,
   ElectionType as ElectionTypeSchema,
 } from './schemas.js';
-import type { WinnerSelection } from './voting.js';
+import type { RevoteNeeded, WinnerSelection } from './voting.js';
 
 // Infer types from Zod schemas
 export type ParticipantRole = z.infer<typeof ParticipantRoleSchema>;
@@ -140,6 +140,10 @@ export interface ElectionState {
   // shared review of `pendingRound`. null until a teller picks one.
   pendingDisclosure?: DisclosureLevel | null;
   result?: RoundResult;
+  // Tellers only: the re-vote still needed when the latest shared round was a
+  // by-election round shared as `none`, whose outcome `result` withholds from
+  // everyone. Names and vacancies only, no counts.
+  undisclosedRevote?: RevoteNeeded & { roundId: string };
   roundLog: RoundLogEntry[];
   // Server clock at response time (unix ms) so clients can run closing-time
   // countdowns without trusting local clock skew.

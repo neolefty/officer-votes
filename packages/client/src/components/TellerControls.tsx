@@ -14,9 +14,6 @@ interface TellerControlsProps {
    *  start-round dialog pre-filled for the re-vote. */
   runoffRequest: RevoteRequest | null;
   onRunoffHandled: () => void;
-  /** The last by-election tie this teller shared, kept so an undisclosed one
-   *  can still be re-voted. */
-  sharedTie: RevoteRequest | null;
 }
 
 export default function TellerControls({
@@ -24,7 +21,6 @@ export default function TellerControls({
   onAction,
   runoffRequest,
   onRunoffHandled,
-  sharedTie,
 }: TellerControlsProps) {
   const [showStartModal, setShowStartModal] = useState(false);
   const [showEndModal, setShowEndModal] = useState(false);
@@ -32,7 +28,7 @@ export default function TellerControls({
   // can never land on a different round (e.g. one another teller closed or started).
   const [cancellingRoundId, setCancellingRoundId] = useState<string | null>(null);
   const [runoffPrefill, setRunoffPrefill] = useState<RevoteRequest | null>(null);
-  const outstandingRevote = getOutstandingRevote(state, sharedTie);
+  const outstandingRevote = getOutstandingRevote(state);
 
   const [cancelError, setCancelError] = useState<string | null>(null);
   const cancelMutation = trpc.round.cancel.useMutation({

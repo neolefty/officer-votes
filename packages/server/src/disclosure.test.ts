@@ -331,3 +331,52 @@ describe('round.end top_no_count majority check (officer)', () => {
     ).resolves.toEqual({ success: true });
   });
 });
+
+describe('a re-vote needed after "don\u2019t disclose" (by-election)', () => {
+  const REVOTE_KEY = 'undisclosedRevote';
+
+  it('every teller learns of it, without counts; voters and broadcasts do not', async () => {
+    // X 4 elected; Y and Z tied at 2 for the other vacancy.
+    const s = await seed({
+      voters: 4,
+      electionType: 'by_election',
+      vacancyCount: 2,
+      candidates: [{ name: 'X' }, { name: 'Y' }, { name: 'Z' }],
+    });
+    const [x, y, z] = s.candidates.map((c) => c.id);
+    await cast(s, [[x, y], [x, y], [x, z], [x, z]]);
+    const secondTeller = s.voters[3];
+    await s.callerFor(s.teller).election.promoteToTeller({ participantId: secondTeller.id });
+
+    const broadcast = vi.spyOn(sseManager, 'broadcast');
+    const teller = s.callerFor(s.teller);
+    await teller.round.closeVoting({ roundId: s.round!.id });
+    await teller.round.end({ roundId: s.round!.id, disclosureLevel: 'none' });
+
+    for (const viewer of [s.teller, { ...secondTeller, role: 'teller' as const }]) {
+      const state = await s.callerFor(viewer).election.get();
+      expect(state.undisclosedRevote).toEqual({
+        roundId: s.round!.id,
+        candidateIds: expect.arrayContaining([y, z]),
+        vacancyCount: 1,
+      });
+      expect(state.undisclosedRevote!.candidateIds).toHaveLength(2);
+      // The shared result itself is still withheld from tellers too.
+      expect(state.result).toMatchObject({ tallies: [], selection: null });
+      expect(state.roundLog[0].result).toBeNull();
+    }
+
+    const voterState = await s.callerFor(s.voters[0]).election.get();
+    expect(voterState.undisclosedRevote).toBeUndefined();
+    const payloads = broadcast.mock.calls.map((c) => c[2]);
+    expect(findKeyPaths(payloads, REVOTE_KEY)).toEqual([]);
+    for (const id of [y, z]) expect(JSON.stringify(payloads)).not.toContain(id);
+  });
+
+  it('is absent when everyone was elected outright', async () => {
+    const sc = await byElectionScenario();
+    await reveal(sc, 'none');
+    const state = await sc.s.callerFor(sc.s.teller).election.get();
+    expect(state.undisclosedRevote).toBeUndefined();
+  });
+});

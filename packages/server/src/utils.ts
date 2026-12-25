@@ -7,6 +7,7 @@ import {
   getOfficerMajority,
   getTopCandidates,
   selectWinners,
+  getRevoteNeeded,
   getRoundVacancyCount,
 } from '@officer-election/shared';
 import type {
@@ -91,6 +92,26 @@ export async function getElectionState(
     }
   }
 
+  // Tellers saw the full tally in review, so "don't disclose" still leaves them
+  // able to start the re-vote it calls for. Kept out of `result`, which is
+  // broadcast to everyone.
+  let undisclosedRevote: ElectionState['undisclosedRevote'];
+  if (participant.role === 'teller' && !currentRound && !pendingRound) {
+    const latest = rounds.find((r) => r.status === 'revealed');
+    if (latest?.electionType === 'by_election' && latest.disclosureLevel === 'none') {
+      const review = await getCloseVotingResult(latest, election);
+      const needed =
+        review.electionType === 'by_election'
+          ? getRevoteNeeded(
+              review.selection,
+              formatRound(latest).eligibleCandidateIds,
+              review.vacancyCount
+            )
+          : null;
+      if (needed) undisclosedRevote = { roundId: latest.id, ...needed };
+    }
+  }
+
   // Build round log
   const roundLog: RoundLogEntry[] = [];
   for (const round of completedRounds) {
@@ -159,6 +180,7 @@ export async function getElectionState(
     pendingResult,
     pendingDisclosure,
     result,
+    undisclosedRevote,
     roundLog,
     serverNow: Date.now(),
   };
