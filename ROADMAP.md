@@ -17,9 +17,17 @@ doc (or here, if it has none) and commit it, rather than leaving a separate hand
 - **30-day deletion.** Elections are deleted 30 days after creation, however active they are.
   Decide what should extend that; needed before End Election ships.
   [Plan](LONG_RUNNING_ELECTIONS_PLAN.md#settle-before-building)
+- **Catch up after reconnecting.** A phone that sleeps while a round starts or ends reconnects but
+  doesn't refetch, so it stays on the old screen until the next event or a reload. Refetch on every
+  connect. Also, one failed refetch replaces the whole screen, ballot included, with an error; keep
+  the last good state. `packages/client/src/hooks/useSSE.ts`, `pages/Election.tsx`.
 
 ## Next
 
+- **Architecture review.** Decide which structural changes to make before more is built on the
+  current shape: overlapping requests, the two database drivers, migrations, real-time events. Settle
+  the overlapping-requests question before building End Election.
+  [Findings and questions](ARCHITECTURE_REVIEW_PLAN.md)
 - **Declutter the screens.** Useful features have piled up one at a time, and the screens are
   getting crowded. Step back and design them as a whole: for each screen and role (teller,
   voter), decide what matters at that moment and what can move, collapse or go. That includes
