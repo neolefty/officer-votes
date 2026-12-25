@@ -67,4 +67,9 @@ Not committed to; each has open questions.
 - **Minority provision for ties.** In a by-election tie, let tellers record who was elected
   without a re-vote. They decide; the app never asks for anyone's minority status.
   [Notes](MINORITY_TIEBREAK_DESIGN.md)
+- **More votes cast than the body size.** Should majority then be counted against the votes cast
+  instead? Today the base stays the body size, so with size 3 and votes 2-1-1-1, the name with 2
+  of 5 votes is shown as elected, and a 2-2 tie reads "No majority yet (2 needed)". Should
+  tellers also be told that the numbers don't match? `getOfficerMajority` in
+  `packages/shared/src/voting.ts`.
 - **Adding many names at once** to a by-election's Eligible Members list.
