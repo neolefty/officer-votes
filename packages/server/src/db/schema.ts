@@ -36,6 +36,9 @@ export const rounds = sqliteTable('rounds', {
   electionType: text('election_type', { enum: ['officer', 'by_election'] }).notNull().default('officer'),
   // JSON-encoded string[] of candidate IDs eligible for this round (e.g. runoff). null = full active roster.
   eligibleCandidateIds: text('eligible_candidate_ids'),
+  // By-elections: vacancies this round fills (a re-vote fills only those still
+  // open). null = the election's vacancyCount (first rounds, pre-column rows).
+  vacancyCount: integer('vacancy_count'),
   status: text('status', { enum: ['voting', 'closed', 'revealed', 'cancelled'] }).notNull(),
   disclosureLevel: text('disclosure_level', { enum: ['top', 'top_no_count', 'all', 'none'] }),
   // The option highlighted on the tellers' shared review while the round is
@@ -51,13 +54,18 @@ export const rounds = sqliteTable('rounds', {
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
 });
 
-// Votes: no link to voter, just roundId + candidateId.
+// Votes: one row per ballot. No link to voter, just roundId + the name(s).
 // candidateId is interpreted against the parent round.electionType:
 //   officer => participants.id, by_election => candidates.id. No FK by design.
 export const votes = sqliteTable('votes', {
   id: text('id').primaryKey(),
   roundId: text('round_id').notNull().references(() => rounds.id, { onDelete: 'cascade' }),
   candidateId: text('candidate_id'), // null = abstain
+  // The other names on a ballot that holds several (a by-election round filling
+  // several vacancies); null otherwise. Kept on the same row so a vote change is
+  // one atomic write and a row count is a ballot count. All of a ballot's ids
+  // are stored sorted, so the order they were chosen in is not kept.
+  additionalCandidateIds: text('additional_candidate_ids', { mode: 'json' }).$type<string[]>(),
   // Ephemeral voter linkage: written while the round is `voting` so the voter
   // can change/withdraw their own ballot, NULLed at closeVoting. Never appears
   // in any tRPC response or SSE payload. See LONG_RUNNING_ELECTIONS_PLAN.md.

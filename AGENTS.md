@@ -68,7 +68,8 @@ internal names.
 - **Round** — one vote, for an office or a vacancy; `status` flows `voting → closed → revealed`
   (or `cancelled`). Carries a `disclosureLevel`, and for re-votes an `eligibleCandidateIds`
   subset.
-- **Vote** — anonymous; `candidateId` null = abstain, accepted only when the election's
+- **Vote** — one row per ballot, anonymous. A ballot naming several people keeps the rest in
+  `additionalCandidateIds`; count through `countVotes`. `candidateId` null = abstain, accepted only when the election's
   `allowAbstain` is set (chosen at creation, off by default; elections that predate the setting
   keep it on).
 - **VoteRecord** — tracks *who* voted (not how), for participation display.
@@ -81,11 +82,14 @@ internal names.
 - **Officer vs by-election:** officer elections draw names from participants and need a
   majority to elect; by-elections use the `candidates` list and elect those with the most votes,
   up to `vacancyCount`, with a re-vote among those tied for the last vacancy.
+- **Names per ballot:** exactly one per vacancy the round fills, or every listed name if there
+  are fewer (`getNamesPerBallot`); no duplicates. Officer ballots hold one name.
 - **Majority** = more than half (> 50%) of the base, where base = `election.bodySize` if set,
   else total votes cast. A tie for the most votes is never a majority.
 - **Disclosure levels:** `top` (those with the most votes, with counts), `top_no_count` (those
   elected, without counts — officer rounds require a majority for it; by-elections allow it),
-  `all` (full tally), `none`.
+  `all` (full tally), `none`. After `none`, tellers alone are still told of a needed by-election
+  re-vote (`undisclosedRevote`: names and vacancies, no counts).
 - **Voting flow:** teller starts a round → participants vote/abstain (and may change or retract
   while open) → teller closes → reviews results privately → picks a disclosure level → results
   revealed accordingly.

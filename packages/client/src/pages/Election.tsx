@@ -10,6 +10,7 @@ import VotingRound from '../components/VotingRound';
 import RoundResults from '../components/RoundResults';
 import TellerControls from '../components/TellerControls';
 import TellerReview from '../components/TellerReview';
+import type { RevoteRequest } from '../components/outstandingRevote';
 import ElectionLog from '../components/ElectionLog';
 import ClosingTimeBanner from '../components/ClosingTimeBanner';
 import { useClosingTime } from '../hooks/useClosingTime';
@@ -24,7 +25,7 @@ export default function Election() {
   const [qrOpen, setQrOpen] = useState(false);
   const qrOpenerRef = useRef<HTMLElement | null>(null);
   const mainRef = useRef<HTMLElement>(null);
-  const [runoffRequest, setRunoffRequest] = useState<{ id: string; name: string }[] | null>(null);
+  const [runoffRequest, setRunoffRequest] = useState<RevoteRequest | null>(null);
   const clearRunoffRequest = useCallback(() => setRunoffRequest(null), []);
 
   const hasToken = !!getToken();

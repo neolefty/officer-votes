@@ -38,6 +38,9 @@ doc (or here, if it has none) and commit it, rather than leaving a separate hand
   `packages/client/src/components/Lobby.tsx`.
 - **Round ordering.** `rounds.createdAt` is stored to the second, so two rounds started in the
   same second have no defined order, and "current round" and "latest result" depend on it.
+- **Ballot order in the database.** Closing a round removes the link between voter and ballot, but
+  `votes` and `vote_records` keep their insertion order, so someone with a copy of the database
+  could match them up. Rewrite a round's votes in random order at `closeVoting`.
 - **Number of Members hint.** The create form says a blank field counts a majority against votes
   cast, but not that officers need a majority of the full membership. Add that, and keep the field
   optional. `packages/client/src/pages/Home.tsx`.
@@ -86,6 +89,4 @@ Not committed to; each has open questions.
   of 5 votes is shown as elected, and a 2-2 tie reads "No majority yet (2 needed)". Should
   tellers also be told that the numbers don't match? `getOfficerMajority` in
   `packages/shared/src/voting.ts`.
-- **By-elections with several vacancies.** The server accepts up to 20, but the create form
-  always sends 1.
 - **Adding many names at once** to a by-election's Eligible Members list.

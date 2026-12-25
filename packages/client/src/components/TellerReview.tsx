@@ -3,6 +3,7 @@ import { trpc } from '../trpc';
 import type { CloseVotingResult, DisclosureLevel, Round } from '@officer-election/shared';
 import { createLatestSaver } from '../hooks/latestSaver';
 import { isDisclosureAvailable } from '../pages/selectView';
+import type { RevoteRequest } from './outstandingRevote';
 import { getShareLabel } from './shareLabel';
 
 interface TellerReviewProps {
@@ -15,7 +16,7 @@ interface TellerReviewProps {
   onAction: () => void;
   /** Called when this teller shared a by-election tie, so the parent can open
    *  the start-round dialog pre-filled for the re-vote. */
-  onTieRunoff: (tied: { id: string; name: string }[]) => void;
+  onTieRunoff: (request: RevoteRequest) => void;
 }
 
 /**
@@ -70,12 +71,14 @@ export default function TellerReview({
   const endMutation = trpc.round.end.useMutation({
     onSuccess: () => {
       if (results.electionType === 'by_election' && results.selection.outcome === 'tie') {
-        onTieRunoff(
-          results.selection.tiedCandidates.map((t) => ({
+        onTieRunoff({
+          roundId: round.id,
+          names: results.selection.tiedCandidates.map((t) => ({
             id: t.candidateId!,
             name: t.candidateName ?? 'Unknown',
-          }))
-        );
+          })),
+          vacancyCount: results.selection.seatsContested,
+        });
       }
       onAction();
     },
@@ -213,7 +216,7 @@ function ByElectionTellerView({
   return (
     <div className="bg-gray-50 rounded-lg p-4 mb-4">
       <p className="text-xs text-gray-500 mb-2">
-        Visible to tellers only · {results.totalVotes} vote{results.totalVotes !== 1 ? 's' : ''} cast
+        Visible to tellers only · {results.totalVotes} ballot{results.totalVotes !== 1 ? 's' : ''} cast
         {' · '}
         {results.vacancyCount} vacanc{results.vacancyCount === 1 ? 'y' : 'ies'}
       </p>
