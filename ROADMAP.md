@@ -20,6 +20,11 @@ doc (or here, if it has none) and commit it, rather than leaving a separate hand
 
 ## Next
 
+- **Declutter the screens.** Useful features have piled up one at a time, and the screens are
+  getting crowded. Step back and design them as a whole: for each screen and role (teller,
+  voter), decide what matters at that moment and what can move, collapse or go. That includes
+  the amount of text: the landing page, for example, is long, though what's below the fold
+  matters less. Needs a design pass before any code.
 - **Copy button failures.** If the browser refuses clipboard access, Copy does nothing and says
   nothing, so a teller may paste something else. Show an error or select the link. `copyLink` in
   `packages/client/src/components/Lobby.tsx`.
