@@ -122,6 +122,18 @@ Previews are keyed on PR number, so branch names need no DNS-related conventions
 For interactive multi-device testing of a change, push a PR and use its preview
 link rather than localhost.
 
+**Try it on the preview:** put a section with this heading at the top of every PR description,
+written for someone who has forgotten the feature.
+
+- Start with the setup: election type, who's needed (e.g. "2 tellers, 1 voter"), and any state
+  to reach first.
+- Then give 2–6 checkboxes, each one action and what you should see. Use the button names shown
+  on screen.
+- Cover what changed, the likeliest thing to break, and anything not yet checked in a browser.
+  Skip what the automated tests already prove.
+- If nothing is visible, say so in one line, with a quick smoke check if useful.
+- Update it when later pushes change the behavior.
+
 ## Review guidelines
 
 - Flag any code path that could leak `votes.participantId` or otherwise tie a ballot to a
