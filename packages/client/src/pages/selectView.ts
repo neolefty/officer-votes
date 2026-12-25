@@ -13,6 +13,8 @@ export interface ViewToggles {
   showLobby: boolean;
   /** The voter pressed "Change vote" and has not yet submitted or cancelled. */
   changing: boolean;
+  /** They opened the invite QR page and have not closed it. */
+  qrOpen: boolean;
 }
 
 export type MainView =
@@ -42,6 +44,8 @@ export interface ElectionView {
   main: MainView;
   showClosingTimeBanner: boolean;
   showTellerControls: boolean;
+  /** The full-screen invite QR page, which covers everything else. */
+  showInviteQr: boolean;
 }
 
 /**
@@ -49,16 +53,23 @@ export interface ElectionView {
  * comes from the server state and the page's own toggles.
  */
 export function selectView(state: ElectionState, toggles: ViewToggles): ElectionView {
-  const { showLog, showLobby } = toggles;
+  const { showLog, showLobby, qrOpen } = toggles;
   const me = state.participants.find((p) => p.id === state.currentParticipantId);
   const amDisqualified = me?.disqualifiedAt != null;
 
+  const main = selectMainView(state, toggles, me, amDisqualified);
+
   return {
     me,
-    main: selectMainView(state, toggles, me, amDisqualified),
+    main,
     showClosingTimeBanner:
       state.currentRound !== null && !showLog && !showLobby && !amDisqualified,
     showTellerControls: state.isTeller && !showLog,
+    // A teller may be projecting the QR page, so only they close it: the private
+    // review must never take its place unasked. For a voter it is part of the
+    // lobby and gives way with it, so they get their ballot.
+    showInviteQr:
+      qrOpen && (state.isTeller || main.kind === 'lobby' || main.kind === 'participants'),
   };
 }
 

@@ -12,6 +12,7 @@
     "@tanstack/react-query": "^4.44.0",
     "@trpc/client": "^10.45.4",
     "@trpc/react-query": "^10.45.4",
+    "qrcode.react": "^4.2.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.30.4"

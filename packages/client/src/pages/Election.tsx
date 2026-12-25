@@ -1,10 +1,11 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { trpc, getToken, setToken, clearToken } from '../trpc';
 import { useSSE } from '../hooks/useSSE';
 import type { ElectionState, Round } from '@officer-election/shared';
 import JoinForm from '../components/JoinForm';
 import Lobby from '../components/Lobby';
+import InviteQrScreen from '../components/InviteQrScreen';
 import VotingRound from '../components/VotingRound';
 import RoundResults from '../components/RoundResults';
 import TellerControls from '../components/TellerControls';
@@ -20,6 +21,9 @@ export default function Election() {
   const [showLog, setShowLog] = useState(false);
   const [showLobby, setShowLobby] = useState(false);
   const [changing, setChanging] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
+  const qrOpenerRef = useRef<HTMLElement | null>(null);
+  const mainRef = useRef<HTMLElement>(null);
   const [runoffRequest, setRunoffRequest] = useState<{ id: string; name: string }[] | null>(null);
   const clearRunoffRequest = useCallback(() => setRunoffRequest(null), []);
 
@@ -66,6 +70,23 @@ export default function Election() {
     }
   }, [closing.isLocked]);
 
+  const view = state ? selectView(state, { showLog, showLobby, changing, qrOpen }) : null;
+
+  // Forget the QR page once it has given way, so it doesn't reopen on its own
+  // when the round ends.
+  const qrGaveWay = qrOpen && view !== null && !view.showInviteQr;
+  useEffect(() => {
+    if (qrGaveWay) setQrOpen(false);
+  }, [qrGaveWay]);
+
+  // Back to the button that opened the QR page, or to the current view if a
+  // round has since replaced the lobby.
+  const restoreFocusAfterQr = useCallback(() => {
+    const opener = qrOpenerRef.current;
+    const target = opener?.isConnected ? opener : mainRef.current;
+    target?.focus({ preventScroll: true });
+  }, []);
+
   const handleJoined = (token: string) => {
     setToken(code!, token);
     refetch();
@@ -101,15 +122,19 @@ export default function Election() {
     );
   }
 
-  if (!state) {
+  if (!state || !view) {
     return null;
   }
 
-  const view = selectView(state, { showLog, showLobby, changing });
   const { me, main } = view;
 
+  // While the QR page is up, nothing underneath may take focus, clicks or keys.
+  // (Spread because React 18's types don't know `inert`.)
+  const inertUnderQr = view.showInviteQr ? { inert: '' } : {};
+
   return (
-    <div className="min-h-screen pb-20">
+    <>
+    <div className="min-h-screen pb-20" {...inertUnderQr}>
       <header className="bg-white shadow-sm sticky top-0 z-10">
         <div className="max-w-2xl mx-auto px-4 py-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
           <div className="min-w-0 text-center sm:text-left">
@@ -158,7 +183,7 @@ export default function Election() {
         </div>
       </header>
 
-      <main className="max-w-2xl mx-auto px-4 py-6">
+      <main ref={mainRef} tabIndex={-1} className="max-w-2xl mx-auto px-4 py-6 outline-none">
         {view.showClosingTimeBanner && state.currentRound && (
           <ClosingTimeBanner
             round={state.currentRound}
@@ -170,7 +195,15 @@ export default function Election() {
         {main.kind === 'log' ? (
           <ElectionLog roundLog={state.roundLog} onClose={() => setShowLog(false)} />
         ) : main.kind === 'participants' || main.kind === 'lobby' ? (
-          <Lobby state={state} isTeller={state.isTeller} onAction={() => refetch()} />
+          <Lobby
+            state={state}
+            isTeller={state.isTeller}
+            onAction={() => refetch()}
+            onShowQr={(opener) => {
+              qrOpenerRef.current = opener;
+              setQrOpen(true);
+            }}
+          />
         ) : main.kind === 'set_aside' ? (
           <DisqualifiedNotice name={main.name} />
         ) : main.kind === 'ballot' ? (
@@ -222,6 +255,16 @@ export default function Election() {
         />
       )}
     </div>
+
+    {view.showInviteQr && (
+      <InviteQrScreen
+        electionName={state.election.name}
+        code={state.election.code}
+        onClose={() => setQrOpen(false)}
+        onClosed={restoreFocusAfterQr}
+      />
+    )}
+    </>
   );
 }
 
