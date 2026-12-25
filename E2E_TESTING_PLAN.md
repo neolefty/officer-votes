@@ -164,10 +164,11 @@ change, much less brittle. Not a blocker for a first pass.
 
 ## GitHub Actions
 
-None exists. Add `.github/workflows/test.yml`. Two jobs so unit/integration
+`.github/workflows/test.yml` exists with the `unit` job (build, lint, test); the
+`e2e` job is still to add. Two jobs so unit/integration
 feedback is fast and independent of browsers:
 
-- **Common:** `pnpm/action-setup`, `actions/setup-node@v4` (node 20, pnpm
+- **Common:** `pnpm/action-setup`, `actions/setup-node@v4` (node from `.nvmrc`, pnpm
   cache), `pnpm install --frozen-lockfile`, `pnpm build` (builds the `shared`
   types server/client import, and the client bundle the prod server serves).
 - **Job `unit`:** `pnpm test` (Tier 1 + the existing `voting.test.ts`).
@@ -274,7 +275,7 @@ Optionally wire a **non-blocking nightly** GH Actions job gated on the secret
 1. **Playwright** — add `@playwright/test` + `playwright.config.ts`; add a
    `test:e2e` script; production-single-server `webServer` with a temp
    `DATABASE_URL`.
-2. **CI** — add `.github/workflows/test.yml` (`unit` + `e2e` jobs).
+2. **CI** — add the `e2e` job to `.github/workflows/test.yml` (`unit` is done).
 3. **(Optional) `data-testid`s** on dynamic UI (name buttons, vote count,
    results) to de-flake Tier 2.
 4. **(Social auth, future)** configurable Google OAuth endpoint base URLs — the
@@ -288,7 +289,7 @@ Optionally wire a **non-blocking nightly** GH Actions job gated on the secret
 
 1. Land Tier 1 first per `TESTING_PLAN.md` (cheap, no browser; also gives CI
    something to run immediately).
-2. Add `.github/workflows/test.yml` running the `unit` job.
+2. Add `.github/workflows/test.yml` running the `unit` job. **Done.**
 3. Playwright config + the multi-user happy-path anchor test; add the `e2e` CI
    job.
 4. Add the live-join test.

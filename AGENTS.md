@@ -90,8 +90,10 @@ internal names.
   while open) → teller closes → reviews results privately → picks a disclosure level → results
   revealed accordingly.
 
-Design docs for in-flight work live in `*_PLAN.md` / `*_DESIGN.md` at the repo root (note:
-several phases there are planned, not yet shipped).
+`ROADMAP.md` lists planned work in rough priority order; add deferred items there, and remove
+an item in the PR that ships it. Its design docs live in `*_PLAN.md` / `*_DESIGN.md` at the
+repo root (several phases there are planned, not yet shipped); finished ones move to
+`docs/archive/`.
 
 ## Tests in PRs
 
