@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { nanoid } from 'nanoid';
+import { eq } from 'drizzle-orm';
 import {
+  db,
+  schema,
   seed,
   unauthedCaller,
   votesForRound,
@@ -32,6 +35,55 @@ describe('round.vote', () => {
     const votes = await votesForRound(s.round!.id);
     expect(votes).toHaveLength(1);
     expect(votes[0].candidateId).toBeNull();
+  });
+
+  it('rejects an abstention when the election does not allow abstaining', async () => {
+    const s = await seed({ allowAbstain: false });
+    await expectTRPCError(
+      s.callerFor(s.voters[0]).round.vote({ roundId: s.round!.id, candidateId: null }),
+      'BAD_REQUEST',
+    );
+
+    // Nothing recorded: the voter is still free to cast a ballot for a name.
+    expect(await votesForRound(s.round!.id)).toHaveLength(0);
+    expect(await voteRecordsForRound(s.round!.id)).toHaveLength(0);
+    await s.callerFor(s.voters[0]).round.vote({
+      roundId: s.round!.id,
+      candidateId: s.voters[1].id,
+    });
+    expect(await votesForRound(s.round!.id)).toHaveLength(1);
+  });
+
+  it('rejects changing a ballot to an abstention when abstaining is not allowed', async () => {
+    const s = await seed({ allowAbstain: false });
+    const caller = s.callerFor(s.voters[0]);
+    await caller.round.vote({ roundId: s.round!.id, candidateId: s.voters[1].id });
+    await expectTRPCError(
+      caller.round.changeVote({ roundId: s.round!.id, candidateId: null }),
+      'BAD_REQUEST',
+    );
+
+    const votes = await votesForRound(s.round!.id);
+    expect(votes).toHaveLength(1);
+    expect(votes[0].candidateId).toBe(s.voters[1].id);
+  });
+
+  it('new elections do not allow abstaining unless the creator opts in', async () => {
+    const created = await unauthedCaller().election.create({ name: 'Default', tellerName: 'T' });
+    const row = await db.query.elections.findFirst({
+      where: eq(schema.elections.code, created.code),
+    });
+    expect(row!.allowAbstain).toBe(false);
+
+    const optedIn = await unauthedCaller().election.create({
+      name: 'Opt in',
+      tellerName: 'T',
+      allowAbstain: true,
+    });
+    const optedInRow = await db.query.elections.findFirst({
+      where: eq(schema.elections.code, optedIn.code),
+    });
+    expect(optedInRow!.allowAbstain).toBe(true);
   });
 
   it('rejects a second vote from the same participant', async () => {

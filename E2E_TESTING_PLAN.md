@@ -112,11 +112,11 @@ The client has **zero `data-testid` attributes**. Start with
 `getByRole`/`getByText` against these (verbatim labels, current at writing):
 
 - **Routes** (`App.tsx`): `/` (Home: create/join), `/e/:code` (Election).
-- **Home → create:** button `Create New Election`; radios `Officer election` /
+- **Home → create:** button `Start an Election`; radios `Officer election` /
   `By-election (fill a vacancy)`; inputs `#election-name` (placeholder
-  `e.g., LSA Officers 2024`), `#your-name-create`, `#body-size`; submit
+  `e.g., Assembly officers`), `#your-name-create`, `#body-size`; submit
   `Create`.
-- **Join:** button `Join Election`; inputs `#join-code` (placeholder `ABC123`,
+- **Join:** button `Join with a Code`; inputs `#join-code` (placeholder `ABC123`,
   maxLength 6, uppercased), `#your-name-join`; submit `Join`.
 - **Vote (`VotingRound.tsx`):** heading `#vote-heading`; each name is a
   `<button>` labelled with the name and `aria-pressed` true/false; `Abstain`
@@ -125,9 +125,10 @@ The client has **zero `data-testid` attributes**. Start with
 - **Teller controls:** `Start New Round`; during a round `Cancel Round` /
   `End Round`; in the end modal `End Voting`, then a disclosure step with four
   options (`top` / `top_no_count` / `all` / `none` — labels vary by election
-  type and outcome (`Show elected …`, `Show top recipient(s) …`,
-  `Show those tied …`, each `with count(s)` or `only`), so match a regex like
-  `/^Show (elected|top recipient|those tied)/`, `/Show all results/`,
+  type and outcome (`Show elected …`, `Show those with the most votes, with count`,
+  `Show who was elected only`, `Show those tied …`, each `with count(s)` or
+  `only`), so match a regex like
+  `/^Show (elected|those with the most votes|who was elected|those tied)/`, `/Show all results/`,
   `/Don.t disclose/`) and submit `Share Results`. After a by-election tie the
   start modal's title and submit read `Start Re-vote`.
 - **Code + results:** header shows `Code: <CODE>`; results render in
@@ -163,10 +164,11 @@ change, much less brittle. Not a blocker for a first pass.
 
 ## GitHub Actions
 
-None exists. Add `.github/workflows/test.yml`. Two jobs so unit/integration
+`.github/workflows/test.yml` exists with the `unit` job (build, lint, test); the
+`e2e` job is still to add. Two jobs so unit/integration
 feedback is fast and independent of browsers:
 
-- **Common:** `pnpm/action-setup`, `actions/setup-node@v4` (node 20, pnpm
+- **Common:** `pnpm/action-setup`, `actions/setup-node@v4` (node from `.nvmrc`, pnpm
   cache), `pnpm install --frozen-lockfile`, `pnpm build` (builds the `shared`
   types server/client import, and the client bundle the prod server serves).
 - **Job `unit`:** `pnpm test` (Tier 1 + the existing `voting.test.ts`).
@@ -273,7 +275,7 @@ Optionally wire a **non-blocking nightly** GH Actions job gated on the secret
 1. **Playwright** — add `@playwright/test` + `playwright.config.ts`; add a
    `test:e2e` script; production-single-server `webServer` with a temp
    `DATABASE_URL`.
-2. **CI** — add `.github/workflows/test.yml` (`unit` + `e2e` jobs).
+2. **CI** — add the `e2e` job to `.github/workflows/test.yml` (`unit` is done).
 3. **(Optional) `data-testid`s** on dynamic UI (name buttons, vote count,
    results) to de-flake Tier 2.
 4. **(Social auth, future)** configurable Google OAuth endpoint base URLs — the
@@ -287,7 +289,7 @@ Optionally wire a **non-blocking nightly** GH Actions job gated on the secret
 
 1. Land Tier 1 first per `TESTING_PLAN.md` (cheap, no browser; also gives CI
    something to run immediately).
-2. Add `.github/workflows/test.yml` running the `unit` job.
+2. Add `.github/workflows/test.yml` running the `unit` job. **Done.**
 3. Playwright config + the multi-user happy-path anchor test; add the `e2e` CI
    job.
 4. Add the live-join test.
