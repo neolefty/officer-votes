@@ -1,5 +1,5 @@
-FROM node:24-alpine AS base
-RUN corepack enable && corepack prepare pnpm@10.17.1 --activate
+FROM node:26-alpine AS base
+RUN npm install -g pnpm@10.17.1
 WORKDIR /app
 
 # Install dependencies
