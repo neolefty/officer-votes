@@ -1,3 +1,8 @@
+/** The plain invite link, as shown on screen. */
+export function getShareUrl(origin: string, code: string): string {
+  return `${origin}/e/${code}`;
+}
+
 /**
  * The invite link to hand to another device: put on the clipboard, or encoded in the QR code.
  *

@@ -1,14 +1,13 @@
 import { useEffect, useId, useRef } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
+import { getCopyUrl, getShareUrl } from './inviteLink';
 
 interface InviteQrScreenProps {
   electionName: string;
   code: string;
-  /** The link as shown on screen. */
-  shareUrl: string;
-  /** The link the code encodes; on a PR preview it also carries the preview key. */
-  qrUrl: string;
   onClose: () => void;
+  /** Called once the page is gone, however it closed, to put focus somewhere sensible. */
+  onClosed: () => void;
 }
 
 /** Small QR-style glyph for buttons that open the invite QR screen. */
@@ -41,21 +40,30 @@ export function QrIcon({ className = 'w-4 h-4' }: { className?: string }) {
  * projector. Always black on white with a quiet margin so cameras read it
  * reliably. In production the link carries only the election code, so it is safe
  * to display.
+ *
+ * Render it after the rest of the page, which should be `inert` while this is up.
  */
-export default function InviteQrScreen({ electionName, code, shareUrl, qrUrl, onClose }: InviteQrScreenProps) {
+export default function InviteQrScreen({ electionName, code, onClose, onClosed }: InviteQrScreenProps) {
+  const shareUrl = getShareUrl(window.location.origin, code);
+  // On a PR preview this also carries the preview key.
+  const qrUrl = getCopyUrl(shareUrl, document.cookie);
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     closeRef.current?.focus();
-  }, []);
+    return onClosed;
+  }, [onClosed]);
 
+  // Capture phase, so Escape stops here and can't also cancel a dialog underneath.
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      onClose();
     };
-    window.addEventListener('keydown', handleEsc);
-    return () => window.removeEventListener('keydown', handleEsc);
+    window.addEventListener('keydown', handleEsc, true);
+    return () => window.removeEventListener('keydown', handleEsc, true);
   }, [onClose]);
 
   return (
