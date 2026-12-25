@@ -43,6 +43,13 @@ doc (or here, if it has none) and commit it, rather than leaving a separate hand
   optional. `packages/client/src/pages/Home.tsx`.
 - **Accessibility basics.** Keep focus inside open dialogs, return it on close, announce vote
   counts, and respect reduced motion. [Checklist](ACCESSIBILITY.md#known-issues--todo)
+- **Database package upgrades.** drizzle-orm 0.45, drizzle-kit 0.31, libsql 0.18, better-sqlite3 13.
+  A trial passed build, lint and tests; check against Turso and run `db:generate` before deploying.
+- **Build tool upgrades.** Vite 8, Vitest 5, `@vitejs/plugin-react` 6. Clears most dev-only audit
+  advisories. Vitest 5 reuses existing spies, so `reveal` in `disclosure.test.ts` needs
+  `broadcast.mockClear()` after its `spyOn`.
+- **React Router 7 and Zod 4.** Separate PRs; these clear the main advisories left in production
+  packages after the database upgrades.
 - **Google sign-in (Phase 5).** Optional, so people can return on another device without a
   duplicate entry. [Spec](SOCIAL_AUTH_PLAN.md)
 
@@ -57,6 +64,8 @@ doc (or here, if it has none) and commit it, rather than leaving a separate hand
   [Rationale](LONG_RUNNING_ELECTIONS_PLAN.md#cross-cutting)
 - **Accessibility audits.** Contrast, touch targets, keyboard and screen readers.
   [Checklist](ACCESSIBILITY.md#known-issues--todo)
+- **tRPC 11 with TanStack Query 5.** Upgrade together; the tRPC client depends on the query library.
+- **Other major versions.** React 19, Express 5, Tailwind 4, ESLint 10, TypeScript 7. No urgency.
 - **PR previews for the other projects.** Finish the pomodorogue and generals-royale rollout.
   [Status](PREVIEWS_PLAN.md#remaining-steps)
 - **Preview link hardening.** Small fixes to the copied preview key and the access gate; only

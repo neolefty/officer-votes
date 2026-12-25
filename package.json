@@ -26,13 +26,13 @@
     "node": ">=26"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.4",
+    "@eslint/js": "^9.39.5",
     "@vitest/coverage-v8": "^2.1.9",
-    "eslint": "^9.39.4",
+    "eslint": "^9.39.5",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^16.5.0",
-    "typescript-eslint": "^8.61.0",
+    "typescript-eslint": "^8.77.0",
     "vitest": "^2.1.9"
   }
 }

@@ -24,7 +24,7 @@ Not yet shipped: ending an election and optional Google sign-in — see [Planned
 ## Quick Start
 
 ### Prerequisites
-- Node.js 24 LTS (see `.nvmrc`; `nvm use` will pick it up)
+- Node.js 26 LTS (see `.nvmrc`; `nvm use` will pick it up)
 - pnpm 10+
 
 ### Development
