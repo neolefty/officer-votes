@@ -16,7 +16,7 @@ import {
 } from '@officer-election/shared';
 import type { CloseVotingResult } from '@officer-election/shared';
 import { sseManager } from '../sse.js';
-import { getElectionState, getCloseVotingResult, countVotes, hasMajority } from '../utils.js';
+import { getElectionState, getCloseVotingResult, countVotes, getOfficerMajority } from '../utils.js';
 
 // Validate that candidateId is a legal choice for this round. Pool depends on
 // round.electionType: by_election => candidates roster (+ per-round eligibility),
@@ -564,18 +564,12 @@ export const roundRouter = router({
           where: eq(schema.votes.roundId, input.roundId),
         });
 
-        const voteCounts = countVotes(votes);
-        const majorityBase = ctx.election.bodySize || votes.length;
-        // Exclude abstentions (null key), matching closeVoting/getRoundResult:
-        // an abstain "majority" elects nobody.
-        const topCount = Math.max(
-          0,
-          ...Array.from(voteCounts)
-            .filter(([candidateId]) => candidateId !== null)
-            .map(([, count]) => count)
+        const { hasMajority, majorityBase } = getOfficerMajority(
+          countVotes(votes),
+          ctx.election.bodySize
         );
 
-        if (!hasMajority(topCount, majorityBase)) {
+        if (!hasMajority) {
           const baseDesc = ctx.election.bodySize
             ? `${ctx.election.bodySize}-member body`
             : `${votes.length} votes cast`;

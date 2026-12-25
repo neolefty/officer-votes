@@ -29,8 +29,8 @@ SQLite in dev, Turso in prod.
 
 - Import shared types/schemas from `@officer-election/shared`; don't redefine them locally.
 - Pure vote-counting logic lives in `packages/shared/src/voting.ts` (`countVotes`,
-  `buildTallies`, `hasMajority`, `getMajorityThreshold`, `getTopCandidates`, `selectWinners`),
-  unit-tested in `voting.test.ts`. The server re-exports these via `src/utils.ts`.
+  `buildTallies`, `getOfficerMajority`, `getTopCandidates`, `selectWinners`), unit-tested in
+  `voting.test.ts`. Decide officer majority only through `getOfficerMajority`.
 - tRPC routers are in `packages/server/src/routers/`. Auth tiers (`src/trpc.ts`):
   `publicProcedure`, `authedProcedure` (any participant), `tellerProcedure` (teller-only).
   Pick the right tier for every procedure.
@@ -82,7 +82,7 @@ internal names.
   majority to elect; by-elections use the `candidates` list and elect those with the most votes,
   up to `vacancyCount`, with a re-vote among those tied for the last vacancy.
 - **Majority** = more than half (> 50%) of the base, where base = `election.bodySize` if set,
-  else total votes cast.
+  else total votes cast. A tie for the most votes is never a majority.
 - **Disclosure levels:** `top` (those with the most votes, with counts), `top_no_count` (those
   elected, without counts — officer rounds require a majority for it; by-elections allow it),
   `all` (full tally), `none`.

@@ -284,6 +284,10 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
                   ? `${state.election.bodySize} members (majority = ${Math.floor(state.election.bodySize / 2) + 1})`
                   : 'Not set (majority based on votes cast)'}
               </p>
+              <p className="text-xs text-gray-500 mt-1">
+                Changing this recounts every round in this election, including rounds already
+                announced.
+              </p>
             </div>
             {editingBodySize ? (
               <form
@@ -318,6 +322,8 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
                   onClick={() => {
                     setEditingBodySize(false);
                     setBodySize('');
+                    // Only clear a shown error: resetting a save in flight would hide its failure.
+                    if (setBodySizeMutation.isError) setBodySizeMutation.reset();
                   }}
                   className="text-xs text-gray-500 hover:text-gray-700 py-2 px-3 sm:py-0 sm:px-0 bg-gray-100 sm:bg-transparent rounded-lg sm:rounded-none hover:bg-gray-200 sm:hover:bg-transparent"
                 >
@@ -329,6 +335,7 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
                 onClick={() => {
                   setEditingBodySize(true);
                   setBodySize(state.election.bodySize?.toString() || '');
+                  if (setBodySizeMutation.isError) setBodySizeMutation.reset();
                 }}
                 className="text-sm text-blue-600 hover:text-blue-800 py-2 px-3 sm:py-0 sm:px-0 bg-blue-50 sm:bg-transparent rounded-lg sm:rounded-none hover:bg-blue-100 sm:hover:bg-transparent"
               >
@@ -336,6 +343,11 @@ export default function Lobby({ state, isTeller, onAction }: LobbyProps) {
               </button>
             )}
           </div>
+          {setBodySizeMutation.isError && (
+            <div role="alert" className="bg-red-50 text-red-800 rounded-lg p-3 mt-3 text-sm">
+              Number of Members was not saved: {setBodySizeMutation.error.message}
+            </div>
+          )}
         </div>
       )}
 
