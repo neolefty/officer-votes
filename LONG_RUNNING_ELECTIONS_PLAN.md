@@ -235,13 +235,36 @@ controls to set / extend / clear the time and a "Lock now" button.
   in progress (close/reveal first); set `endedAt`; broadcast
   `election_ended`. Reversible via clearing `endedAt` (tellers trusted).
 - Guard `join`, `vote`, `changeVote`, `retractVote`, `round.start` to reject
-  when `endedAt != null` (mirrors the existing expiry guard).
+  when `endedAt != null` (see *Settle before building*).
 
 Three clocks stay distinct and must not be conflated:
 `ELECTION_EXPIRY_DAYS` (GC backstop) · `rounds.closesAt` (per-round soft
 deadline) · `elections.endedAt` (whole-election finalization).
 
 **Client**: "End election" teller action; read-only summary once ended.
+
+### Settle before building
+
+From a review of the code on 2026-11-28, rechecked 2026-12-25.
+
+- **There is no expiry guard to mirror.** Only `election.join` and `election.getPreview`
+  check `expiresAt`. `vote`, `changeVote`, `retractVote` and `round.start` each need a new
+  guard. Suggested: a shared `requireElectionOpen(electionId)` that re-reads the row, like
+  `requireNotDisqualified`, plus `ended_at IS NULL` in the atomic `insertVoteIfRoundOpen`
+  condition to cover the end-vs-vote race.
+- **An old `closed` round could block ending.** `round.start` refuses only while a round is
+  `voting`, so an earlier round can stay `closed` and undisclosed, with nothing in the UI to
+  resolve it. Have `endElection` look only at the most recent round, as `getElectionState`
+  does.
+- **Which other changes does an ended election accept?** Suggested: freeze what alters the
+  record (body size, the list of eligible members, setting aside or restoring, participant
+  names), allow teller hand-over, and rely on reopening for corrections. Keep reads,
+  `election.rejoin` and SSE open so the summary stays readable. Body size matters most,
+  because changing it recounts revealed rounds.
+- **The 30-day deletion ignores activity.** `ELECTION_EXPIRY_DAYS` counts from creation, and
+  `maybeCleanupExpired` then deletes the election and everything in it. Decide whether
+  activity, ending or a teller action extends `expiresAt`, and say in the ended summary how
+  long it will stay available.
 
 ---
 
