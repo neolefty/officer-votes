@@ -83,10 +83,8 @@ doc (or here, if it has none) and commit it, rather than leaving a separate hand
   [Checklist](ACCESSIBILITY.md#known-issues--todo)
 - **tRPC 11 with TanStack Query 5.** Upgrade together; the tRPC client depends on the query library.
 - **Other major versions.** React 19, Express 5, Tailwind 4, ESLint 10, TypeScript 7. No urgency.
-- **PR previews for the other projects.** Finish the pomodorogue and generals-royale rollout.
-  [Status](PREVIEWS_PLAN.md#remaining-steps)
 - **Move the shared preview tools to the home repo.** `scripts/preview/` serves several projects, so
-  it belongs in `neolefty/home` with the other server config. Do it after the rollout above.
+  it belongs in `neolefty/home` with the other server config. The rollout is done, so this can start.
   [Notes](PREVIEWS_PLAN.md#notes-and-open-questions)
 - **Preview link hardening.** Small fixes to the copied preview key and the access gate; only
   previews are affected. [List](PREVIEWS_PLAN.md#link-and-gate-follow-ups)

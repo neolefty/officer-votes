@@ -25,33 +25,15 @@ Projects: **officer-votes**, **pomodorogue**, **generals-royale**.
 - **Port windows:** officer-votes 4000, pomodorogue 15000, generals-royale 16000
   (5000s and 6000s would collide with Postgres 5432, Redis 6379 and X11).
 
-## Status (2026-12-25)
+## Status (2026-12-26)
 
-| Step | State |
-|---|---|
-| Wildcard DNS, shared reconciler, per-project configs | **Done** |
-| officer-votes | **Live**; the installed reconciler matches `main` |
-| pomodorogue: `Dockerfile` | In review: neolefty/pomodorogue#5 |
-| generals-royale: `Dockerfile`, same-origin socket, `STATIC_DIR` | In review: neolefty/generals-royale#34 |
-| pomodorogue and generals-royale host installs | Not done |
+The rollout is finished: all three projects are installed on calcite, and each has had previews
+checked from outside (401 without the key, 200 with it).
 
-## Remaining steps
-
-1. Merge pomodorogue#5, then merge `main` into its open PRs #3 and #4 **before** installing:
-   without a `Dockerfile` they would get "build failed" comments. Leave generals-royale#34
-   open, so that it previews itself once installed.
-2. Install on calcite (needs sudo), from its repo checkout rather than the stale
-   `~/pr-preview-setup/` copy:
-   ```sh
-   cd ~/source/officer-votes && git switch main && git pull
-   sudo bash scripts/preview/setup-root.sh generals-royale
-   sudo bash scripts/preview/setup-root.sh pomodorogue
-   ```
-   Either run also installs the current reconciler for every project.
-3. Check each project: `journalctl -u pr-preview@<project>` shows "live at …" within ~3 min,
-   the PR gets its sticky comment, the bare URL returns 401 and the keyed link returns 200.
-4. Merge generals-royale#34 and check that its preview is torn down.
-5. Delete `~/pr-preview-setup/` and `~/pr-preview-setup.old-wlbahai/` on calcite.
+generals-royale is private, and the installed reconciler clones without logging in, so its local
+clone was created by hand with `gh`'s login. #26 makes the reconciler do that itself, but isn't
+installed yet. Until `setup-root.sh` is re-run, deleting that project's state directory breaks its
+previews.
 
 ## Link and gate follow-ups
 
