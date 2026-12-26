@@ -37,20 +37,20 @@ Projects: **officer-votes**, **pomodorogue**, **generals-royale**.
 
 ## Remaining steps
 
-1. Merge generals-royale#34. Installing before the merge is also safe: #34 then previews
-   itself, which is the real end-to-end test.
-2. Merge pomodorogue#5 **before** installing pomodorogue. Its open PRs #3 and #4 have no
-   `Dockerfile` until they are updated from `main`, so they would get "build failed" comments.
-3. Install on calcite (needs sudo), from its repo checkout rather than the stale
+1. Merge pomodorogue#5, then merge `main` into its open PRs #3 and #4 **before** installing:
+   without a `Dockerfile` they would get "build failed" comments. Leave generals-royale#34
+   open, so that it previews itself once installed.
+2. Install on calcite (needs sudo), from its repo checkout rather than the stale
    `~/pr-preview-setup/` copy:
    ```sh
-   cd ~/source/officer-votes && git pull
+   cd ~/source/officer-votes && git switch main && git pull
    sudo bash scripts/preview/setup-root.sh generals-royale
    sudo bash scripts/preview/setup-root.sh pomodorogue
    ```
-   Re-running it for officer-votes is harmless, and is how reconciler updates get installed.
-4. Check each project: `journalctl -u pr-preview@<project>` shows "live at …" within ~3 min,
+   Either run also installs the current reconciler for every project.
+3. Check each project: `journalctl -u pr-preview@<project>` shows "live at …" within ~3 min,
    the PR gets its sticky comment, the bare URL returns 401 and the keyed link returns 200.
+4. Merge generals-royale#34 and check that its preview is torn down.
 5. Delete `~/pr-preview-setup/` and `~/pr-preview-setup.old-wlbahai/` on calcite.
 
 ## Link and gate follow-ups
@@ -61,10 +61,6 @@ From the review of PR #17. None can affect a real election: production is not un
 - `getCopyUrl` (`packages/client/src/components/inviteLink.ts`): add the key only on
   `.preview.beechersoftware.com` hosts, passing the hostname in so it stays pure. If several
   `pp` cookies disagree, copy the plain link.
-- URL-encode the key there and in `Config.url` (`scripts/preview/reconcile.py`), or document
-  that `preview_key` must be URL-safe.
-- Anchor the gate's cookie match in `reconcile.py`. `pp={key}` also matches `xpp=<key>` and
-  `pp=<key>extra`; use `(^|; )pp={key}(;|$)` with the key escaped.
 - In the lobby on a preview, say that Copy adds the key, since the link shown lacks it.
 
 ## Notes and open questions
