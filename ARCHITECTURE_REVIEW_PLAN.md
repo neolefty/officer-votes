@@ -14,12 +14,12 @@ Findings are confirmed by reading or running the code unless marked *suspected*.
 
 ## Questions to settle
 
-### 1. Which database does production use?
+### 1. Do we need both database drivers?
 
-The docs say Turso, but `compose.yml` and `scripts/deploy.sh` run a SQLite file. Supporting both
-drivers is the stated reason `closeVoting` has no transaction, and why rows affected are read two
-ways. If one driver can serve dev, tests and production (libsql also opens local files), questions
-2 and 3 get simpler. Correct the docs either way.
+The current deployment runs a SQLite file on a home server; Turso is only an option, for if we ever
+need something more reliable. Supporting both drivers is the stated reason `closeVoting` has no
+transaction, and why rows affected are read two ways. If one driver can serve dev, tests and
+production (libsql also opens local files), questions 2 and 3 get simpler.
 
 ### 2. How should state changes be made safe when requests overlap?
 
@@ -81,5 +81,5 @@ briefly show the wrong one (*suspected*). Settle this with the
 
 ## Not looked at yet
 
-Turso's behavior under overlapping requests, the production host and its backups, real-time events
-under load or behind the production proxy, and the client in a real browser.
+Turso's behavior under overlapping requests, backups (the home server has no backup job),
+real-time events under load or behind the production proxy, and the client in a real browser.

@@ -10,8 +10,9 @@ real-time in `src/sse.ts`.
 - Every tRPC procedure must use the correct auth tier: `publicProcedure`, `authedProcedure`
   (any participant), or `tellerProcedure` (teller-only). State-changing election/round mutations
   are almost always teller-only.
-- The DB runs on `better-sqlite3` in dev and libsql/Turso in prod. Migrations must be additive
-  and work on both drivers; update `migrations.ts` for every schema change.
+- The DB runs on `better-sqlite3` in dev and in the current deployment; libsql/Turso is optional
+  (`TURSO_DATABASE_URL`). Migrations must be additive and work on both drivers; update
+  `migrations.ts` for every schema change.
 - SSE payloads go to every participant — they may contain only non-sensitive, already-disclosable
   data.
 - Error messages reach users: write them in the "UI vocabulary" of the root `AGENTS.md`

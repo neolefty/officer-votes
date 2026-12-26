@@ -24,6 +24,14 @@ doc (or here, if it has none) and commit it, rather than leaving a separate hand
 
 ## Next
 
+- **Learn from OBS.** Go through the many features of the US National Spiritual Assembly's Online
+  Balloting System and decide which suit this app. OBS is the preferred system and this app is a
+  backup. Leave out its tie to a national login database: here tellers vet voters, on purpose, which
+  keeps the app decentralized and scalable. At most, tellers might choose to require some form of
+  sign-in for a particular election, and decide when and how.
+- **Deploys that notice live elections.** `scripts/deploy.sh` restarts the app within minutes of a
+  merge to `main`, even mid-round. Have it wait while an election is active (say, a round is open or
+  there was recent activity), with an override for urgent fixes.
 - **Architecture review.** Decide which structural changes to make before more is built on the
   current shape: overlapping requests, the two database drivers, migrations, real-time events. Settle
   the overlapping-requests question before building End Election.

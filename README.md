@@ -120,7 +120,7 @@ When both are unset, the auth routes are disabled and the sign-in button is hidd
 |----------|-------------|---------|
 | `PORT` | Server port | `3000` |
 | `DATABASE_URL` | SQLite database path | `election.db` |
-| `TURSO_DATABASE_URL` | Turso database URL (production) | - |
+| `TURSO_DATABASE_URL` | Turso database URL (optional; used instead of SQLite when set) | - |
 | `TURSO_AUTH_TOKEN` | Turso auth token | - |
 
 ## Deployment
@@ -164,7 +164,7 @@ The project includes `cloudbuild.yaml` for Cloud Build deployment. Push to trigg
 
 - **Frontend**: React, Vite, Tailwind CSS, TanStack Query
 - **Backend**: Express, tRPC, Drizzle ORM
-- **Database**: SQLite (dev) / Turso (prod)
+- **Database**: SQLite, or optionally Turso
 - **Real-time**: Server-Sent Events (SSE)
 
 ## License

@@ -7,7 +7,9 @@ disclosure. pnpm monorepo:
 - `packages/server` — Express + tRPC + Drizzle ORM, SSE for real-time updates
 - `packages/client` — React + Vite + Tailwind SPA (served by the server in prod)
 
-SQLite in dev, Turso in prod.
+SQLite in dev and in the current deployment, which runs on Bill's home server and keeps its database
+in a Docker volume (`compose.yml`) with no backup job. Setting `TURSO_DATABASE_URL` switches to Turso,
+an option if we ever need something more reliable, so keep both drivers working.
 
 ## Design principles
 
