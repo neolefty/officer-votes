@@ -169,12 +169,19 @@ def running_previews(cfg: Config) -> dict[int, dict]:
     return actual
 
 
+# Git logs in through gh, so private repos work with the login gh already has.
+# The empty helper first drops any others configured on the host.
+GIT = ["git", "-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential"]
+
+
 def build_image(cfg: Config, pr: int, sha: str) -> str | None:
     """Fetch the PR head and build an image from it. Returns image tag or None."""
     repo_dir = cfg.state_dir / "repo.git"
     if not repo_dir.exists():
-        run(["git", "clone", "--bare", f"https://github.com/{cfg.repo}.git", str(repo_dir)])
-    git = ["git", "-C", str(repo_dir)]
+        clone = ["clone", "--bare", f"https://github.com/{cfg.repo}.git", str(repo_dir)]
+        if try_run(GIT + clone) is None:
+            return None
+    git = GIT + ["-C", str(repo_dir)]
     if try_run(git + ["fetch", "origin", f"pull/{pr}/head"]) is None:
         return None
     fetched = run(git + ["rev-parse", "FETCH_HEAD"]).stdout.strip()
