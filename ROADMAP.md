@@ -95,8 +95,15 @@ Not committed to; each has open questions.
   voting), which name is kept, how the log records it, and what happens to a ballot naming both. It
   must never show tellers which names shared a ballot.
 - **Changing the Eligible Members list during a vote.** For now, tellers can add and remove names
-  while voting is open. If fewer names than vacancies are listed, that changes how many names later
-  ballots must hold, so ballots in one round can differ. Should adding and removing be blocked until
-  the round ends (fixing a spelling would stay allowed), or the number be fixed when the round
-  starts? `getRequiredNames` in `packages/server/src/routers/round.ts`.
+  at any point in a round, which causes two small problems:
+  - If fewer names than vacancies are listed, adding or removing one changes how many names later
+    ballots must hold, so ballots in one round can differ. `getRequiredNames` in
+    `packages/server/src/routers/round.ts`.
+  - If a tied name is removed before the results are shared, the re-vote dialog that opens by itself
+    still lists it, so the server refuses to start the round. Cancelling and pressing Start Re-vote
+    works, but leaves that name out, so a two-way tie becomes a re-vote with one name.
+    `onTieRunoff` in `packages/client/src/components/TellerReview.tsx`.
+
+  Should adding and removing be blocked from the start of a round until its results are shared
+  (fixing a spelling would stay allowed)? That would settle both.
 - **Adding many names at once** to a by-election's Eligible Members list.
