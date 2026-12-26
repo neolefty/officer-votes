@@ -180,7 +180,8 @@ def build_image(cfg: Config, pr: int, sha: str) -> str | None:
     if not repo_dir.exists():
         clone = ["clone", "--bare", f"https://github.com/{cfg.repo}.git", str(repo_dir)]
         if try_run(GIT + clone) is None:
-            return None
+            # Not a bad commit, so end the run: returning None would stop retries of this SHA.
+            sys.exit("clone failed; will retry on the next run")
     git = GIT + ["-C", str(repo_dir)]
     if try_run(git + ["fetch", "origin", f"pull/{pr}/head"]) is None:
         return None

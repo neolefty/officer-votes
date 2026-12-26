@@ -1,11 +1,13 @@
-"""Tests for the preview gate. Run: python3 -m unittest discover -s scripts/preview"""
+"""Tests for the preview reconciler. Run: python3 -m unittest discover -s scripts/preview"""
 
 import json
 import re
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
+import reconcile
 from reconcile import Config, write_caddy_block
 
 
@@ -53,6 +55,18 @@ class GateTest(unittest.TestCase):
         for key in ("", "a b", "a&b", "a.b", "a;b", "a`b", "a{b}", "abc\n", "__é__"):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 self.config(key)
+
+    def test_failed_clone_is_retried_on_the_next_run(self):
+        cfg = self.config("0123abcd")
+        with (mock.patch.object(reconcile, "open_prs",
+                                return_value={7: {"sha": "a" * 40, "branch": "b"}}),
+              mock.patch.object(reconcile, "running_previews", return_value={}),
+              mock.patch.object(reconcile, "try_run", return_value=None),
+              mock.patch.object(reconcile, "upsert_comment") as comment,
+              self.assertRaises(SystemExit)):
+            reconcile.reconcile(cfg)
+        comment.assert_not_called()
+        self.assertFalse((self.dir / "state.json").exists())
 
 
 if __name__ == "__main__":
