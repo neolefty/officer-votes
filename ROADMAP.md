@@ -37,6 +37,10 @@ doc (or here, if it has none) and commit it, rather than leaving a separate hand
   Copy SQLite with its backup command, not `cp`, which can miss recent writes. A copy made while a
   round is open links voters to their ballots, so skip open rounds or strip `votes.participantId`,
   and don't keep copies long past the app's own 30-day deletion. Try a restore once.
+- **Offsite backups.** `pyrite` is in the same house as calcite, so a fire, flood or theft could take
+  both. After the basic backups work, also send anything irreplaceable to the S3 archive bucket
+  described in the home repo's `aws/README.md`. That bucket keeps old versions, so leave this app's
+  database out unless its copies are set to expire.
 - **Architecture review.** Decide which structural changes to make before more is built on the
   current shape: overlapping requests, the two database drivers, migrations, real-time events. Settle
   the overlapping-requests question before building End Election.
