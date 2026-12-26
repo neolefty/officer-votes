@@ -42,6 +42,12 @@ class GateTest(unittest.TestCase):
                        "pp=0123abcdextra", "a=pp=0123abcd"):
             self.assertNotRegex(cookie, pattern)
 
+    def test_redirect_stays_on_the_preview_host(self):
+        cfg = self.config("0123abcd")
+        write_caddy_block(cfg, 7)
+        self.assertIn("redir * https://demo-pr-7.preview.example.test{path}\n",
+                      cfg.caddy_file(7).read_text())
+
     def test_rejects_keys_that_would_need_escaping(self):
         self.config("aZ09_-")
         for key in ("", "a b", "a&b", "a.b", "a;b", "a`b", "a{b}", "abc\n", "__é__"):
