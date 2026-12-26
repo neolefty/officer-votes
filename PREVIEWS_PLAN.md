@@ -21,7 +21,7 @@ Projects: **officer-votes**, **pomodorogue**, **generals-royale**.
   reconciler; pomodorogue's static build is served by a tiny Caddy container.
 - **Tooling stays in `officer-votes/scripts/preview/` for now**, with every
   project's `config.<project>.json` there (`setup-root.sh` reads configs from
-  its own directory). Moving it to its own repo is optional later.
+  its own directory). It moves to the home repo after the rollout; see the notes below.
 - **Port windows:** officer-votes 4000, pomodorogue 15000, generals-royale 16000
   (5000s and 6000s would collide with Postgres 5432, Redis 6379 and X11).
 
@@ -72,6 +72,7 @@ From the review of PR #17. None can affect a real election: production is not un
   only matters if outside contributors appear.
 - **Resource caps:** officer-votes 1g, pomodorogue 256m, generals-royale 512m;
   each container gets 1 CPU. Revisit if calcite gets tight.
-- **Later:** move `scripts/preview/` into its own repo once a fourth project
-  joins, or sooner if editing configs for other projects inside officer-votes
-  becomes awkward.
+- **After the rollout:** move `scripts/preview/` to the home repo
+  (`neolefty/home`). That repo is private, so calcite needs access to a clone of
+  it for installs. Move the unit tests and their CI step
+  (`.github/workflows/test.yml`) too, and update the links in `AGENTS.md`.

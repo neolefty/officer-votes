@@ -32,6 +32,11 @@ doc (or here, if it has none) and commit it, rather than leaving a separate hand
 - **Deploys that notice live elections.** `scripts/deploy.sh` restarts the app within minutes of a
   merge to `main`, even mid-round. Have it wait while an election is active (say, a round is open or
   there was recent activity), with an override for urgent fixes.
+- **Basic backups for the home server.** Nothing on calcite is backed up, including this app's
+  database. Start simple: a nightly copy to another machine, probably `pyrite`, the old ThinkPad.
+  Copy SQLite with its backup command, not `cp`, which can miss recent writes. A copy made while a
+  round is open links voters to their ballots, so skip open rounds or strip `votes.participantId`,
+  and don't keep copies long past the app's own 30-day deletion. Try a restore once.
 - **Architecture review.** Decide which structural changes to make before more is built on the
   current shape: overlapping requests, the two database drivers, migrations, real-time events. Settle
   the overlapping-requests question before building End Election.
@@ -76,6 +81,9 @@ doc (or here, if it has none) and commit it, rather than leaving a separate hand
 - **Other major versions.** React 19, Express 5, Tailwind 4, ESLint 10, TypeScript 7. No urgency.
 - **PR previews for the other projects.** Finish the pomodorogue and generals-royale rollout.
   [Status](PREVIEWS_PLAN.md#remaining-steps)
+- **Move the shared preview tools to the home repo.** `scripts/preview/` serves several projects, so
+  it belongs in `neolefty/home` with the other server config. Do it after the rollout above.
+  [Notes](PREVIEWS_PLAN.md#notes-and-open-questions)
 - **Preview link hardening.** Small fixes to the copied preview key and the access gate; only
   previews are affected. [List](PREVIEWS_PLAN.md#link-and-gate-follow-ups)
 
