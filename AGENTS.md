@@ -134,6 +134,26 @@ written for someone who has forgotten the feature.
 - If nothing is visible, say so in one line, with a quick smoke check if useful.
 - Update it when later pushes change the behavior.
 
+## Routine work
+
+Standing permission: do these without asking, then say what you did.
+
+- **Commit, push, open the PR** when a branch's work is finished and build, tests and lint pass.
+  Bill tests on the preview.
+- **Review each PR once** when it's ready, unless it only changes docs. Have a subagent with fresh
+  context run `/code-review`, wait for its findings, check them against the code, and push the
+  fixes it's confident about. Report product behavior, wording and design questions to Bill
+  instead of changing them. The reviewer doesn't start another review.
+- **Keep open PR branches current** by merging the latest `main` in (no rebasing), resolving
+  clear conflicts, and rerunning the checks.
+- **Push docs-only changes straight to `main`**: roadmap items, plans, agent guidance.
+- **Clean up finished worktrees** and their local branches. Finished means the PR is merged, the
+  tip is in `origin/main` (commits sometimes land after the merge), nothing is uncommitted, and no
+  other session is using it. Report any that fail a check.
+
+Ask first: merging a PR, pushing code straight to `main`, or discarding unmerged work. `main`
+deploys to production within minutes, so check that no election is live.
+
 ## Review guidelines
 
 - Flag any code path that could leak `votes.participantId` or otherwise tie a ballot to a
