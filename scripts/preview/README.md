@@ -101,7 +101,8 @@ sudoers rule allowing only `systemctl reload caddy`, and the state dir
 - Caddy as a systemd service using `/etc/caddy/Caddyfile` (stock build; certs
   are per-hostname HTTP-01, so no DNS plugin or wildcard cert needed)
 - Docker, with the run user in the `docker` group
-- `gh` authenticated as a user that can read PRs and write comments
+- `gh` authenticated as a user that can read PRs and write comments. Git fetches
+  through the same login, so private repos work too
 - Python ≥ 3.10
 - A wildcard DNS record covering `host_template`. In place:
   `*.preview.beechersoftware.com CNAME home.beechersoftware.com`, so a home
