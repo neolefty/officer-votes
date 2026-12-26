@@ -99,6 +99,9 @@ an item in the PR that ships it. Its design docs live in `*_PLAN.md` / `*_DESIGN
 repo root (several phases there are planned, not yet shipped); finished ones move to
 `docs/archive/`.
 
+`DESIGN_DECISIONS.md` records what we've deliberately chosen not to build, and why. Check it before
+proposing a feature; move an item back to the roadmap if someone asks for it.
+
 ## Tests in PRs
 
 Test where a regression would damage an election; skip where it would only look wrong.

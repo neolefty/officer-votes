@@ -7,7 +7,8 @@ design docs.
 ships it (git history is the record of what's done). When a design doc is fully shipped, move
 it to `docs/archive/`. When you stop partway, record the status and next step in the item's design
 doc (or here, if it has none) and commit it, rather than leaving a separate handoff note. Work already in review is listed under
-[open pull requests](https://github.com/neolefty/officer-votes/pulls), not here.
+[open pull requests](https://github.com/neolefty/officer-votes/pulls), not here. Things we've chosen not
+to build are in [DESIGN_DECISIONS.md](DESIGN_DECISIONS.md).
 
 ## Now
 
@@ -89,11 +90,6 @@ Not committed to; each has open questions.
   of 5 votes is shown as elected, and a 2-2 tie reads "No majority yet (2 needed)". Should
   tellers also be told that the numbers don't match? `getOfficerMajority` in
   `packages/shared/src/voting.ts`.
-- **Combining votes for the same person.** Let tellers combine two entries that turn out to be one
-  person, such as Johnny and Jonnie, or Ariel and Aireal: two sign-ins in an officer election, or
-  two spellings on the Eligible Members list. Open: when it can be done (review only, or also while
-  voting), which name is kept, how the log records it, and what happens to a ballot naming both. It
-  must never show tellers which names shared a ballot.
 - **Changing the Eligible Members list during a vote.** For now, tellers can add and remove names
   at any point in a round, which causes two small problems:
   - If fewer names than vacancies are listed, adding or removing one changes how many names later
