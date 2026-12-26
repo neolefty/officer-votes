@@ -89,4 +89,14 @@ Not committed to; each has open questions.
   of 5 votes is shown as elected, and a 2-2 tie reads "No majority yet (2 needed)". Should
   tellers also be told that the numbers don't match? `getOfficerMajority` in
   `packages/shared/src/voting.ts`.
+- **Combining votes for the same person.** Let tellers combine two entries that turn out to be one
+  person, such as Johnny and Jonnie, or Ariel and Aireal: two sign-ins in an officer election, or
+  two spellings on the Eligible Members list. Open: when it can be done (review only, or also while
+  voting), which name is kept, how the log records it, and what happens to a ballot naming both. It
+  must never show tellers which names shared a ballot.
+- **Changing the Eligible Members list during a vote.** For now, tellers can add and remove names
+  while voting is open. If fewer names than vacancies are listed, that changes how many names later
+  ballots must hold, so ballots in one round can differ. Should adding and removing be blocked until
+  the round ends (fixing a spelling would stay allowed), or the number be fixed when the round
+  starts? `getRequiredNames` in `packages/server/src/routers/round.ts`.
 - **Adding many names at once** to a by-election's Eligible Members list.

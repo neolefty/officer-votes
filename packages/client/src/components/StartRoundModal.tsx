@@ -1,8 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
 import { trpc } from '../trpc';
+import { ROUND_NAME_MAX_LENGTH } from '@officer-election/shared';
 import type { Election } from '@officer-election/shared';
 import { formatVacancies } from './formatVacancies';
 import type { RevoteRequest } from './outstandingRevote';
+import { defaultRevoteName } from './revoteName';
 
 interface StartRoundModalProps {
   election: Election;
@@ -11,10 +13,6 @@ interface StartRoundModalProps {
   revoteStillNeeded: boolean;
   onClose: () => void;
   onSuccess: () => void;
-}
-
-function defaultRunoffName(names: string[]): string {
-  return `Re-vote: ${names.join(', ')}`;
 }
 
 export default function StartRoundModal({
@@ -28,7 +26,7 @@ export default function StartRoundModal({
   // Vacancies the round will fill: those still open for a re-vote, otherwise all.
   const vacancyCount = runoff?.vacancyCount ?? election.vacancyCount;
   const initialName = runoff
-    ? defaultRunoffName(runoff.names.map((n) => n.name))
+    ? defaultRevoteName(runoff.names.map((n) => n.name), runoff.vacancyCount)
     : isByElection
       ? vacancyCount !== null && vacancyCount > 1
         ? `Vote for ${formatVacancies(vacancyCount)}`
@@ -101,6 +99,7 @@ export default function StartRoundModal({
                 value={office}
                 onChange={(e) => setOffice(e.target.value)}
                 placeholder={officePlaceholder}
+                maxLength={ROUND_NAME_MAX_LENGTH}
                 className="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 required
               />

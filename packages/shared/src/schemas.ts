@@ -28,8 +28,10 @@ export const GetElectionSchema = z.object({
 });
 
 // Round
+export const ROUND_NAME_MAX_LENGTH = 100;
+
 export const StartRoundSchema = z.object({
-  office: z.string().min(1).max(100),
+  office: z.string().min(1).max(ROUND_NAME_MAX_LENGTH),
   description: z.string().max(500).optional(),
   eligibleCandidateIds: z.array(z.string()).optional(),
   // By-elections only: vacancies this round fills (a re-vote's remaining
