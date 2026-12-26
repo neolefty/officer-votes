@@ -62,7 +62,8 @@ block implements a cookie gate: a request carrying `?pp=<preview_key>` gets a
 else gets a 401. The keyed link in the (public) PR comment means this blocks
 drive-by scanners, not determined humans — acceptable for throwaway test
 instances with fake data. The key lives in `/etc/pr-preview/<project>.json`
-on the host, not in the repo.
+on the host, not in the repo. It may contain only letters, digits, `-` and `_`,
+because it goes unescaped into URLs, the cookie and the Caddy config.
 
 The cookie is readable by page scripts (not `HttpOnly`) so an app can put the
 key on links it hands out. officer-votes does this for its invite link: the
@@ -87,6 +88,7 @@ for previews (ideally on the Public Suffix List).
 | `reconcile.py` | the reconciler (Python stdlib only) | `/opt/pr-preview/` |
 | `config.<project>.json` | per-project settings template | `/etc/pr-preview/<project>.json` |
 | `pr-preview@.service` / `.timer` | systemd template units, instance = project | `/etc/systemd/system/` |
+| `test_reconcile.py` | tests for the access gate | not installed |
 | `setup-root.sh` | idempotent one-time root install | run via `sudo` |
 
 Host-side pieces created by setup: `/etc/caddy/preview/` (reconciler-writable
@@ -116,6 +118,8 @@ systemctl list-timers 'pr-preview@*'               # timer status
 docker ps --filter label=pr-preview.project=officer-votes
 cat /etc/caddy/preview/*.caddy                     # generated site blocks
 ```
+
+Test changes with `python3 -m unittest discover -s scripts/preview` (CI runs it too).
 
 To update the reconciler after changing `reconcile.py`: re-run
 `sudo bash setup-root.sh` (it re-copies the script; everything else is

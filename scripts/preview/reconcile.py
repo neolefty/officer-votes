@@ -13,6 +13,7 @@ and the configured caddy reload command (sudo systemctl reload caddy).
 
 import fcntl
 import json
+import re
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -74,6 +75,9 @@ class Config:
         self.port_base: int = raw["port_base"]      # e.g. 4000 -> PR 123 gets 4123
         self.internal_port: int = raw["internal_port"]  # container port, e.g. 8080
         self.preview_key: str = raw["preview_key"]  # cookie-gate secret
+        # The key goes unescaped into URLs, a cookie, a regex and the Caddyfile.
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", self.preview_key):
+            raise ValueError(f"{path}: preview_key may contain only letters, digits, '-' and '_'")
         self.caddy_dir: Path = Path(raw["caddy_dir"])    # e.g. /etc/caddy/preview
         self.state_dir: Path = Path(raw["state_dir"]).expanduser()
         self.env: dict = raw.get("env", {})         # extra container env vars
@@ -229,7 +233,7 @@ CADDY_TMPL = """\
 \t\theader +Set-Cookie "pp={key}; Path=/; Max-Age=2592000; Secure; SameSite=Lax"
 \t\tredir * {{path}}
 \t}}
-\t@unlocked header_regexp Cookie pp={key}
+\t@unlocked header_regexp Cookie `(^|; )pp={key}(;|$)`
 \thandle @unlocked {{
 \t\treverse_proxy localhost:{port}
 \t}}
