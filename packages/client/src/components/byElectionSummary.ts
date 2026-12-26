@@ -63,13 +63,17 @@ export function getByElectionSummary(state: ElectionState): ByElectionSummary | 
       getRevoteNeeded(selection, round.eligibleCandidateIds, vacancyCount)?.candidateIds ?? [];
   }
 
+  // More elected than vacancies: some round was scored for too many, as a re-vote
+  // without a stored vacancy count can be. Say nothing rather than add it up wrongly.
+  if (allShared && total !== null && elected.size > total) return null;
+
   // Count, rather than trust a decisive outcome: a round can elect fewer people
   // than it has vacancies without a tie.
   const vacancies =
     allShared && total !== null
       ? {
           total,
-          open: Math.max(0, total - elected.size),
+          open: total - elected.size,
           tied: tiedIds.map((id) => ({
             id,
             // Includes names since removed from the list, as the result does.

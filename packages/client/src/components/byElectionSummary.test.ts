@@ -131,6 +131,12 @@ describe('getByElectionSummary', () => {
     });
   });
 
+  it('is absent when the rounds elected more people than there are vacancies', () => {
+    // A re-vote without a stored vacancy count is scored for all 3 vacancies.
+    const overfull = shared(elects('C', 'E', 'F'), { ...REVOTE_1, vacancyCount: null });
+    expect(summarize([FIRST, overfull])).toBeNull();
+  });
+
   it('keeps the tie when a re-vote drew no votes', () => {
     expect(summarize([FIRST, shared(NO_VOTES, REVOTE_1)])).toEqual(AFTER_FIRST);
   });
