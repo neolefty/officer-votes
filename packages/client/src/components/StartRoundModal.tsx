@@ -1,36 +1,36 @@
 import { useState, useEffect, useRef } from 'react';
 import { trpc } from '../trpc';
-import type { ElectionType } from '@officer-election/shared';
-
-interface RunoffContext {
-  /** Names of tied candidates (for the read-only "Restricted to:" line and default name). */
-  candidateNames: string[];
-  /** Candidate IDs to send to the server. */
-  candidateIds: string[];
-}
+import { ROUND_NAME_MAX_LENGTH } from '@officer-election/shared';
+import type { Election } from '@officer-election/shared';
+import { formatVacancies } from './formatVacancies';
+import type { RevoteRequest } from './outstandingRevote';
+import { defaultRevoteName } from './revoteName';
 
 interface StartRoundModalProps {
-  electionType: ElectionType;
-  runoff?: RunoffContext;
+  election: Election;
+  runoff?: RevoteRequest;
+  /** A tie awaits a re-vote; a round that isn't one says what it does instead. */
+  revoteStillNeeded: boolean;
   onClose: () => void;
   onSuccess: () => void;
 }
 
-function defaultRunoffName(names: string[]): string {
-  return `Re-vote: ${names.join(', ')}`;
-}
-
 export default function StartRoundModal({
-  electionType,
+  election,
   runoff,
+  revoteStillNeeded,
   onClose,
   onSuccess,
 }: StartRoundModalProps) {
-  const isByElection = electionType === 'by_election';
+  const isByElection = election.electionType === 'by_election';
+  // Vacancies the round will fill: those still open for a re-vote, otherwise all.
+  const vacancyCount = runoff?.vacancyCount ?? election.vacancyCount;
   const initialName = runoff
-    ? defaultRunoffName(runoff.candidateNames)
+    ? defaultRevoteName(runoff.names.map((n) => n.name), runoff.vacancyCount)
     : isByElection
-      ? 'Vote for vacancy'
+      ? vacancyCount !== null && vacancyCount > 1
+        ? `Vote for ${formatVacancies(vacancyCount)}`
+        : 'Vote for vacancy'
       : '';
 
   const [office, setOffice] = useState(initialName);
@@ -63,7 +63,8 @@ export default function StartRoundModal({
     startMutation.mutate({
       office: office.trim(),
       description: description.trim() || undefined,
-      eligibleCandidateIds: runoff?.candidateIds,
+      eligibleCandidateIds: runoff?.names.map((n) => n.id),
+      vacancyCount: runoff?.vacancyCount,
     });
   };
 
@@ -98,15 +99,32 @@ export default function StartRoundModal({
                 value={office}
                 onChange={(e) => setOffice(e.target.value)}
                 placeholder={officePlaceholder}
+                maxLength={ROUND_NAME_MAX_LENGTH}
                 className="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 required
               />
             </div>
-            {runoff && (
-              <div className="bg-amber-50 text-amber-800 rounded-lg p-3 text-sm">
-                <span className="font-medium">Restricted to:</span>{' '}
-                {runoff.candidateNames.join(', ')}
+            {vacancyCount !== null && (
+              <div
+                className={`rounded-lg p-3 text-sm ${
+                  runoff ? 'bg-amber-50 text-amber-800' : 'bg-gray-50 text-gray-700'
+                }`}
+              >
+                {runoff && (
+                  <>
+                    <span className="font-medium">Restricted to:</span>{' '}
+                    {runoff.names.map((n) => n.name).join(', ')}
+                    <br />
+                  </>
+                )}
+                <span className="font-medium">Filling:</span> {formatVacancies(vacancyCount)}
               </div>
+            )}
+            {!runoff && revoteStillNeeded && (
+              <p className="bg-amber-50 text-amber-800 rounded-lg p-3 text-sm">
+                A re-vote is still needed to settle the tie. This round starts over instead, with
+                every name listed. To settle the tie, cancel and choose Start Re-vote.
+              </p>
             )}
             <div>
               <label htmlFor="description-input" className="block text-sm font-medium mb-1">

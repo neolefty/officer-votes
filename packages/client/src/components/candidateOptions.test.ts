@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getCandidateOptions } from './candidateOptions';
+import { getCandidateOptions, toggleName } from './candidateOptions';
 import {
   makeByElectionState,
   makeCandidate,
@@ -124,5 +124,22 @@ describe('getCandidateOptions', () => {
       const restricted = makeRound({ electionType: 'officer', eligibleCandidateIds: ['p2'] });
       expect(names(getCandidateOptions(state, restricted))).toEqual(['Alice', 'Bob']);
     });
+  });
+});
+
+describe('toggleName', () => {
+  it('replaces the choice on a one-name ballot', () => {
+    expect(toggleName([], 'a', 1)).toEqual(['a']);
+    expect(toggleName(['a'], 'b', 1)).toEqual(['b']);
+    expect(toggleName(['a'], 'a', 1)).toEqual(['a']);
+  });
+
+  it('adds and takes off names on a ballot for several', () => {
+    expect(toggleName(['a'], 'b', 2)).toEqual(['a', 'b']);
+    expect(toggleName(['a', 'b'], 'a', 2)).toEqual(['b']);
+  });
+
+  it('leaves a full ballot unchanged rather than dropping a choice', () => {
+    expect(toggleName(['a', 'b'], 'c', 2)).toEqual(['a', 'b']);
   });
 });

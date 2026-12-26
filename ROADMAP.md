@@ -7,7 +7,8 @@ design docs.
 ships it (git history is the record of what's done). When a design doc is fully shipped, move
 it to `docs/archive/`. When you stop partway, record the status and next step in the item's design
 doc (or here, if it has none) and commit it, rather than leaving a separate handoff note. Work already in review is listed under
-[open pull requests](https://github.com/neolefty/officer-votes/pulls), not here.
+[open pull requests](https://github.com/neolefty/officer-votes/pulls), not here. Things we've chosen not
+to build are in [DESIGN_DECISIONS.md](DESIGN_DECISIONS.md).
 
 ## Now
 
@@ -55,6 +56,9 @@ doc (or here, if it has none) and commit it, rather than leaving a separate hand
   `packages/client/src/components/Lobby.tsx`.
 - **Round ordering.** `rounds.createdAt` is stored to the second, so two rounds started in the
   same second have no defined order, and "current round" and "latest result" depend on it.
+- **Ballot order in the database.** Closing a round removes the link between voter and ballot, but
+  `votes` and `vote_records` keep their insertion order, so someone with a copy of the database
+  could match them up. Rewrite a round's votes in random order at `closeVoting`.
 - **Number of Members hint.** The create form says a blank field counts a majority against votes
   cast, but not that officers need a majority of the full membership. Add that, and keep the field
   optional. `packages/client/src/pages/Home.tsx`.
@@ -104,6 +108,16 @@ Not committed to; each has open questions.
   of 5 votes is shown as elected, and a 2-2 tie reads "No majority yet (2 needed)". Should
   tellers also be told that the numbers don't match? `getOfficerMajority` in
   `packages/shared/src/voting.ts`.
-- **By-elections with several vacancies.** The server accepts up to 20, but the create form
-  always sends 1.
+- **Changing the Eligible Members list during a vote.** For now, tellers can add and remove names
+  at any point in a round, which causes two small problems:
+  - If fewer names than vacancies are listed, adding or removing one changes how many names later
+    ballots must hold, so ballots in one round can differ. `getRequiredNames` in
+    `packages/server/src/routers/round.ts`.
+  - If a tied name is removed before the results are shared, the re-vote dialog that opens by itself
+    still lists it, so the server refuses to start the round. Cancelling and pressing Start Re-vote
+    works, but leaves that name out, so a two-way tie becomes a re-vote with one name.
+    `onTieRunoff` in `packages/client/src/components/TellerReview.tsx`.
+
+  Should adding and removing be blocked from the start of a round until its results are shared
+  (fixing a spelling would stay allowed)? That would settle both.
 - **Adding many names at once** to a by-election's Eligible Members list.

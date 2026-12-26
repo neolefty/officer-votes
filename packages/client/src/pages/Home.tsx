@@ -7,6 +7,7 @@ export default function Home() {
   const [electionName, setElectionName] = useState('');
   const [yourName, setYourName] = useState('');
   const [bodySize, setBodySize] = useState('');
+  const [vacancyCount, setVacancyCount] = useState('1');
   const [electionType, setElectionType] = useState<ElectionType>('officer');
   const [allowAbstain, setAllowAbstain] = useState(false);
   const [joinCode, setJoinCode] = useState('');
@@ -38,7 +39,9 @@ export default function Home() {
         name: electionName.trim(),
         tellerName: yourName.trim(),
         electionType: 'by_election',
-        vacancyCount: 1,
+        // The input is required and limited to whole numbers 1–20, so the form
+        // can't be submitted with anything else.
+        vacancyCount: Number(vacancyCount),
         allowAbstain,
       });
       return;
@@ -65,6 +68,7 @@ export default function Home() {
     setElectionName('');
     setYourName('');
     setBodySize('');
+    setVacancyCount('1');
     setElectionType('officer');
     setAllowAbstain(false);
     setJoinCode('');
@@ -216,6 +220,27 @@ export default function Home() {
                 />
                 <p className="text-xs text-gray-500 mt-1">
                   Used to calculate a majority. Leave blank to use the number of votes cast.
+                </p>
+              </div>
+            )}
+            {electionType === 'by_election' && (
+              <div>
+                <label htmlFor="vacancy-count" className="block text-sm font-medium mb-1">
+                  Number of Vacancies
+                </label>
+                <input
+                  id="vacancy-count"
+                  type="number"
+                  value={vacancyCount}
+                  onChange={(e) => setVacancyCount(e.target.value)}
+                  min="1"
+                  max="20"
+                  required
+                  aria-describedby="vacancy-count-hint"
+                  className="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+                <p id="vacancy-count-hint" className="text-xs text-gray-500 mt-1">
+                  How many people will be elected. Each voter chooses this many names.
                 </p>
               </div>
             )}

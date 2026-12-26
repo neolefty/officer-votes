@@ -26,9 +26,15 @@ interface Scenario {
   fullTally: Map<string | null, number>;
 }
 
-async function cast(s: Seeded, choices: (string | null)[]) {
-  for (const [i, candidateId] of choices.entries()) {
-    await s.callerFor(s.voters[i]).round.vote({ roundId: s.round!.id, candidateId });
+/** One choice per voter: a name, several names, or null to abstain. */
+async function cast(s: Seeded, choices: (string | string[] | null)[]) {
+  const roundId = s.round!.id;
+  for (const [i, choice] of choices.entries()) {
+    await s
+      .callerFor(s.voters[i])
+      .round.vote(
+        Array.isArray(choice) ? { roundId, candidateIds: choice } : { roundId, candidateId: choice }
+      );
   }
 }
 
@@ -46,7 +52,8 @@ async function officerScenario(): Promise<Scenario> {
   };
 }
 
-// By-election, 2 vacancies: X 3, Y 2 elected; Z 1 not; one abstention.
+// By-election, 2 vacancies, so 2 names per ballot: X 6, Y 4 elected; Z 1, W 1
+// not; one abstention.
 async function byElectionScenario(): Promise<Scenario> {
   const s = await seed({
     voters: 7,
@@ -54,12 +61,34 @@ async function byElectionScenario(): Promise<Scenario> {
     vacancyCount: 2,
     candidates: [{ name: 'X' }, { name: 'Y' }, { name: 'Z' }, { name: 'W' }],
   });
+  const [x, y, z, w] = s.candidates.map((c) => c.id);
+  await cast(s, [[x, y], [x, y], [y, x], [y, x], [x, z], [x, w], null]);
+  return {
+    s,
+    topIds: [x, y],
+    hiddenIds: [z, w],
+    fullTally: new Map([[x, 6], [y, 4], [z, 1], [w, 1], [null, 1]]),
+  };
+}
+
+// By-election re-vote: 3 vacancies, this round fills the 1 still open among
+// X, Y, Z. X 3 elected; Y 2 and Z 1 not (counted against the election's 3
+// vacancies, all three would be surfaced); one abstention.
+async function byElectionReVoteScenario(): Promise<Scenario> {
+  const s = await seed({
+    voters: 7,
+    electionType: 'by_election',
+    vacancyCount: 3,
+    candidates: [{ name: 'X' }, { name: 'Y' }, { name: 'Z' }, { name: 'W' }],
+    eligibleCandidateNames: ['X', 'Y', 'Z'],
+    roundVacancyCount: 1,
+  });
   const [x, y, z] = s.candidates.map((c) => c.id);
   await cast(s, [x, x, x, y, y, z, null]);
   return {
     s,
-    topIds: [x, y],
-    hiddenIds: [z],
+    topIds: [x],
+    hiddenIds: [y, z],
     fullTally: new Map([[x, 3], [y, 2], [z, 1], [null, 1]]),
   };
 }
@@ -96,7 +125,9 @@ function expectRedacted(sc: Scenario, level: DisclosureLevel, result: RoundResul
   expect(findKeyPaths(result, 'participantId')).toEqual([]);
   expect(result.totalVotes).toBe(sc.s.voters.length);
 
-  const ids = JSON.stringify(result);
+  // The round's own metadata is excluded: a re-vote's eligibleCandidateIds
+  // lists every name on that ballot, which voters already see.
+  const ids = JSON.stringify({ ...result, round: null });
   if (level === 'all') {
     // Positive control: the full tally is disclosed.
     expect(talliesById(result)).toEqual(sc.fullTally);
@@ -143,6 +174,7 @@ function expectRedacted(sc: Scenario, level: DisclosureLevel, result: RoundResul
 describe.each([
   ['officer', officerScenario],
   ['by-election', byElectionScenario],
+  ['by-election re-vote', byElectionReVoteScenario],
 ] as const)('disclosure redaction (%s)', (_label, makeScenario) => {
   describe.each(LEVELS)('level %s', (level) => {
     it('latest result, round log and round_ended broadcast reveal only what the level permits', async () => {
@@ -212,21 +244,21 @@ describe('disclosure ordering', () => {
       voters: 5,
       electionType: 'by_election' as const,
       vacancyCount: 2,
-      candidates: [{ name: 'X' }, { name: 'Y' }],
+      candidates: [{ name: 'X' }, { name: 'Y' }, { name: 'Z' }],
     };
     const xAhead = await revealed(
       'top_no_count',
       async (s) => {
-        const [x, y] = s.candidates.map((c) => c.id);
-        await cast(s, [x, x, x, y, y]);
+        const [x, y, z] = s.candidates.map((c) => c.id);
+        await cast(s, [[x, y], [x, y], [x, y], [x, y], [x, z]]);
       },
       opts
     );
     const yAhead = await revealed(
       'top_no_count',
       async (s) => {
-        const [x, y] = s.candidates.map((c) => c.id);
-        await cast(s, [y, y, y, x, x]);
+        const [x, y, z] = s.candidates.map((c) => c.id);
+        await cast(s, [[x, y], [x, y], [x, y], [x, y], [y, z]]);
       },
       opts
     );
@@ -297,5 +329,54 @@ describe('round.end top_no_count majority check (officer)', () => {
     await expect(
       teller.round.end({ roundId: s.round!.id, disclosureLevel: 'top_no_count' })
     ).resolves.toEqual({ success: true });
+  });
+});
+
+describe('a re-vote needed after "don\u2019t disclose" (by-election)', () => {
+  const REVOTE_KEY = 'undisclosedRevote';
+
+  it('every teller learns of it, without counts; voters and broadcasts do not', async () => {
+    // X 4 elected; Y and Z tied at 2 for the other vacancy.
+    const s = await seed({
+      voters: 4,
+      electionType: 'by_election',
+      vacancyCount: 2,
+      candidates: [{ name: 'X' }, { name: 'Y' }, { name: 'Z' }],
+    });
+    const [x, y, z] = s.candidates.map((c) => c.id);
+    await cast(s, [[x, y], [x, y], [x, z], [x, z]]);
+    const secondTeller = s.voters[3];
+    await s.callerFor(s.teller).election.promoteToTeller({ participantId: secondTeller.id });
+
+    const broadcast = vi.spyOn(sseManager, 'broadcast');
+    const teller = s.callerFor(s.teller);
+    await teller.round.closeVoting({ roundId: s.round!.id });
+    await teller.round.end({ roundId: s.round!.id, disclosureLevel: 'none' });
+
+    for (const viewer of [s.teller, { ...secondTeller, role: 'teller' as const }]) {
+      const state = await s.callerFor(viewer).election.get();
+      expect(state.undisclosedRevote).toEqual({
+        roundId: s.round!.id,
+        candidateIds: expect.arrayContaining([y, z]),
+        vacancyCount: 1,
+      });
+      expect(state.undisclosedRevote!.candidateIds).toHaveLength(2);
+      // The shared result itself is still withheld from tellers too.
+      expect(state.result).toMatchObject({ tallies: [], selection: null });
+      expect(state.roundLog[0].result).toBeNull();
+    }
+
+    const voterState = await s.callerFor(s.voters[0]).election.get();
+    expect(voterState.undisclosedRevote).toBeUndefined();
+    const payloads = broadcast.mock.calls.map((c) => c[2]);
+    expect(findKeyPaths(payloads, REVOTE_KEY)).toEqual([]);
+    for (const id of [y, z]) expect(JSON.stringify(payloads)).not.toContain(id);
+  });
+
+  it('is absent when everyone was elected outright', async () => {
+    const sc = await byElectionScenario();
+    await reveal(sc, 'none');
+    const state = await sc.s.callerFor(sc.s.teller).election.get();
+    expect(state.undisclosedRevote).toBeUndefined();
   });
 });

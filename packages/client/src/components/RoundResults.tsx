@@ -151,7 +151,7 @@ function ByElectionResults({
       {round.disclosureLevel === 'none' || !selection ? (
         <div className="bg-gray-50 rounded-xl p-6">
           <p className="text-gray-600">The teller has chosen not to disclose vote totals.</p>
-          <p className="text-sm text-gray-500 mt-2">{totalVotes} total votes cast</p>
+          <p className="text-sm text-gray-500 mt-2">{totalVotes} {totalVotes === 1 ? 'ballot' : 'ballots'} cast</p>
         </div>
       ) : selection.outcome === 'no_votes' ? (
         <div className="bg-gray-50 rounded-xl p-6">
@@ -194,7 +194,7 @@ function ByElectionResults({
             );
           })}
           <p className="text-sm text-gray-500 mt-4">
-            {totalVotes} total votes cast
+            {totalVotes} {totalVotes === 1 ? 'ballot' : 'ballots'} cast
             {selection.outcome === 'tie' && ' · re-vote needed'}
           </p>
         </div>

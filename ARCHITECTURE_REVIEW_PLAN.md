@@ -69,8 +69,8 @@ briefly show the wrong one (*suspected*). Settle this with the
 - `Election.tsx` and `Lobby.tsx`, about 420 lines each, mix data, rules and layout the most. Split
   them as part of "Declutter the screens", not before it.
 - Ballot order in the database can still match voters to ballots after a round closes, for someone
-  with a copy of the file. [#16](https://github.com/neolefty/officer-votes/pull/16) adds that to the
-  roadmap; the at-rest claim in `LONG_RUNNING_ELECTIONS_PLAN.md` needs correcting too.
+  with a copy of the file. The fix is on the [roadmap](ROADMAP.md#next); the at-rest claim in
+  `LONG_RUNNING_ELECTIONS_PLAN.md` needs correcting too.
 
 ## Leave alone
 

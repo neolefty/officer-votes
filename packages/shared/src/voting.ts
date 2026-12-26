@@ -1,13 +1,26 @@
 import type { VoteTally } from './types.js';
 
 /**
- * Count votes by candidate, returning a Map of candidateId -> count.
- * `null` represents an abstention.
+ * One ballot. `candidateId` null = abstain. A ballot naming several people
+ * (a by-election round filling several vacancies) carries the rest in
+ * `additionalCandidateIds`.
  */
-export function countVotes(votes: { candidateId: string | null }[]): Map<string | null, number> {
+export interface Ballot {
+  candidateId: string | null;
+  additionalCandidateIds?: string[] | null;
+}
+
+/**
+ * Count votes by candidate, returning a Map of candidateId -> count.
+ * `null` represents an abstention. A ballot naming several people adds one
+ * vote for each, so counts can sum to more than the number of ballots.
+ */
+export function countVotes(ballots: Ballot[]): Map<string | null, number> {
   const counts = new Map<string | null, number>();
-  for (const vote of votes) {
-    counts.set(vote.candidateId, (counts.get(vote.candidateId) ?? 0) + 1);
+  for (const ballot of ballots) {
+    for (const id of [ballot.candidateId, ...(ballot.additionalCandidateIds ?? [])]) {
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
   }
   return counts;
 }
@@ -115,6 +128,29 @@ export function getTopCandidates(tallies: VoteTally[]): VoteTally[] {
 }
 
 /**
+ * How many vacancies a by-election round is filling. A re-vote among names
+ * tied for the last vacancy (or vacancies) fills only the vacancies still
+ * open, which is stored on the round when it starts; rounds without one
+ * (first rounds, and rounds created before the column existed) fill all of
+ * the election's vacancies.
+ */
+export function getRoundVacancyCount(
+  roundVacancyCount: number | null,
+  electionVacancyCount: number | null
+): number {
+  return roundVacancyCount ?? electionVacancyCount ?? 1;
+}
+
+/**
+ * How many names each ballot must hold: one for each vacancy the round fills,
+ * or every name listed when there are fewer names than vacancies. Always at
+ * least 1. Officer rounds fill one office, so pass a vacancy count of 1.
+ */
+export function getNamesPerBallot(vacancyCount: number, listedNameCount: number): number {
+  return Math.max(1, Math.min(vacancyCount, listedNameCount));
+}
+
+/**
  * Outcome of a by-election round.
  *
  * - `decisive`: clean win, `winners.length === vacancyCount`.
@@ -132,6 +168,34 @@ export type WinnerSelection =
       seatsContested: number;
     }
   | { outcome: 'no_votes' };
+
+/** Who a needed re-vote lists, and how many vacancies it fills. */
+export interface RevoteNeeded {
+  candidateIds: string[];
+  vacancyCount: number;
+}
+
+/**
+ * The re-vote a by-election round leaves needed, or null: among those tied, for
+ * the vacancies still open; or, when a re-vote itself drew no votes, the same
+ * re-vote again. (A first round without votes is simply run again.)
+ */
+export function getRevoteNeeded(
+  selection: WinnerSelection,
+  eligibleCandidateIds: string[] | null,
+  roundVacancyCount: number
+): RevoteNeeded | null {
+  if (selection.outcome === 'tie') {
+    return {
+      candidateIds: selection.tiedCandidates.flatMap((t) => t.candidateId ?? []),
+      vacancyCount: selection.seatsContested,
+    };
+  }
+  if (selection.outcome === 'no_votes' && eligibleCandidateIds) {
+    return { candidateIds: eligibleCandidateIds, vacancyCount: roundVacancyCount };
+  }
+  return null;
+}
 
 /**
  * Select winners for a by-election round.

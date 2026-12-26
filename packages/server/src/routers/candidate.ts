@@ -1,6 +1,6 @@
 import { TRPCError } from '@trpc/server';
 import { nanoid } from 'nanoid';
-import { eq, and, desc, isNull, ne, sql } from 'drizzle-orm';
+import { eq, and, desc, isNull, ne, or, sql } from 'drizzle-orm';
 import { router, authedProcedure, tellerProcedure } from '../trpc.js';
 import { db, schema } from '../db/index.js';
 import {
@@ -138,7 +138,10 @@ export const candidateRouter = router({
       }
 
       const referencingVote = await db.query.votes.findFirst({
-        where: eq(schema.votes.candidateId, input.id),
+        where: or(
+          eq(schema.votes.candidateId, input.id),
+          sql`EXISTS (SELECT 1 FROM json_each(${schema.votes.additionalCandidateIds}) WHERE value = ${input.id})`
+        ),
       });
 
       if (referencingVote) {

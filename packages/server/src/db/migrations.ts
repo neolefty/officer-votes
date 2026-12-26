@@ -91,9 +91,18 @@ export async function runMigrations(
       id TEXT PRIMARY KEY,
       round_id TEXT NOT NULL REFERENCES rounds(id) ON DELETE CASCADE,
       candidate_id TEXT,
+      additional_candidate_ids TEXT,
       participant_id TEXT
     )
   `);
+
+  // Ballots with several names (by-elections with several vacancies). NULL
+  // (existing rows) = a single name or an abstention.
+  try {
+    await db.run(sql`ALTER TABLE votes ADD COLUMN additional_candidate_ids TEXT`);
+  } catch {
+    // Column already exists, ignore
+  }
 
   // Ephemeral voter linkage (change/withdraw support). Nullable + transient:
   // set while voting, nulled at closeVoting. Additive for existing dev DBs.
@@ -141,6 +150,14 @@ export async function runMigrations(
   }
   try {
     await db.run(sql`ALTER TABLE rounds ADD COLUMN eligible_candidate_ids TEXT`);
+  } catch {
+    // Column already exists, ignore
+  }
+
+  // By-election re-votes: vacancies the round fills. NULL (existing rows) =
+  // the election's vacancy_count, i.e. today's behaviour.
+  try {
+    await db.run(sql`ALTER TABLE rounds ADD COLUMN vacancy_count INTEGER`);
   } catch {
     // Column already exists, ignore
   }

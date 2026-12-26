@@ -4,19 +4,16 @@ import type { ElectionState } from '@officer-election/shared';
 import StartRoundModal from './StartRoundModal';
 import EndRoundModal from './EndRoundModal';
 import ConfirmDialog from './ConfirmDialog';
+import { getOutstandingRevote } from './outstandingRevote';
+import type { RevoteRequest } from './outstandingRevote';
 
 interface TellerControlsProps {
   state: ElectionState;
   onAction: () => void;
   /** Those tied in a by-election round this teller just shared; opens the
    *  start-round dialog pre-filled for the re-vote. */
-  runoffRequest: { id: string; name: string }[] | null;
+  runoffRequest: RevoteRequest | null;
   onRunoffHandled: () => void;
-}
-
-interface RunoffPrefill {
-  candidateNames: string[];
-  candidateIds: string[];
 }
 
 export default function TellerControls({
@@ -30,7 +27,8 @@ export default function TellerControls({
   // The round the Cancel dialog was opened for, captured at open time so a confirm
   // can never land on a different round (e.g. one another teller closed or started).
   const [cancellingRoundId, setCancellingRoundId] = useState<string | null>(null);
-  const [runoffPrefill, setRunoffPrefill] = useState<RunoffPrefill | null>(null);
+  const [runoffPrefill, setRunoffPrefill] = useState<RevoteRequest | null>(null);
+  const outstandingRevote = getOutstandingRevote(state);
 
   const [cancelError, setCancelError] = useState<string | null>(null);
   const cancelMutation = trpc.round.cancel.useMutation({
@@ -55,17 +53,17 @@ export default function TellerControls({
   }, [cancellingRoundId, activeRoundId]);
 
   // Another teller closed (or cancelled) the round while this teller had the
-  // End Round confirmation open: nothing left to confirm.
+  // End Round confirmation open: nothing left to confirm. Likewise, once a
+  // round is open there is nothing to start, and a start dialog left open could
+  // later start a re-vote that has already been settled.
   useEffect(() => {
     if (currentRoundId === null) setShowEndModal(false);
+    else setShowStartModal(false);
   }, [currentRoundId]);
 
   useEffect(() => {
     if (!runoffRequest) return;
-    setRunoffPrefill({
-      candidateIds: runoffRequest.map((t) => t.id),
-      candidateNames: runoffRequest.map((t) => t.name),
-    });
+    setRunoffPrefill(runoffRequest);
     setShowStartModal(true);
     onRunoffHandled();
   }, [runoffRequest, onRunoffHandled]);
@@ -76,8 +74,8 @@ export default function TellerControls({
     setCancellingRoundId(null);
   };
 
-  const handleStartFresh = () => {
-    setRunoffPrefill(null);
+  const openStartModal = (revote: RevoteRequest | null) => {
+    setRunoffPrefill(revote);
     setShowStartModal(true);
   };
 
@@ -132,13 +130,28 @@ export default function TellerControls({
               Cancel Round
             </button>
           ) : (
-            <button
-              type="button"
-              onClick={handleStartFresh}
-              className="flex-1 py-3 px-4 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition"
-            >
-              Start New Round
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => openStartModal(null)}
+                className={`flex-1 py-3 px-4 rounded-lg font-medium transition ${
+                  outstandingRevote
+                    ? 'bg-gray-200 text-gray-800 hover:bg-gray-300'
+                    : 'bg-blue-600 text-white hover:bg-blue-700'
+                }`}
+              >
+                Start New Round
+              </button>
+              {outstandingRevote && (
+                <button
+                  type="button"
+                  onClick={() => openStartModal(outstandingRevote)}
+                  className="flex-1 py-3 px-4 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition"
+                >
+                  Start Re-vote
+                </button>
+              )}
+            </>
           )}
         </div>
       </nav>
@@ -157,8 +170,9 @@ export default function TellerControls({
 
       {showStartModal && (
         <StartRoundModal
-          electionType={state.election.electionType}
+          election={state.election}
           runoff={runoffPrefill ?? undefined}
+          revoteStillNeeded={outstandingRevote !== null}
           onClose={() => {
             setShowStartModal(false);
             setRunoffPrefill(null);

@@ -157,6 +157,7 @@ describe('first-cast vote vs close race', () => {
       id: nanoid(),
       roundId: s.round!.id,
       candidateId: s.teller.id,
+      additionalCandidateIds: null,
       participantId: s.voters[0].id,
     });
 
@@ -175,6 +176,7 @@ describe('first-cast vote vs close race', () => {
       id: nanoid(),
       roundId: s.round!.id,
       candidateId: s.teller.id,
+      additionalCandidateIds: null,
       participantId: s.voters[0].id,
     });
 
@@ -193,6 +195,7 @@ describe('first-cast vote vs close race', () => {
       id: nanoid(),
       roundId: s.round!.id,
       candidateId: s.teller.id,
+      additionalCandidateIds: null,
       participantId: s.voters[0].id,
     });
 
