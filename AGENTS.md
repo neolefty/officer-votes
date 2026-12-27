@@ -126,7 +126,8 @@ Test where a regression would damage an election; skip where it would only look 
 Every open non-fork PR gets a live test instance at
 `https://officer-votes-pr-<number>.preview.beechersoftware.com` (keyed link in a sticky PR comment),
 deployed by a reconciler on the home server within ~3 minutes of a push and torn
-down on close. See `scripts/preview/README.md` for architecture and operations.
+down on close. The tooling, shared with other projects, is in
+[`neolefty/pr-preview`](https://github.com/neolefty/pr-preview); see its README for architecture and operations.
 Previews are keyed on PR number, so branch names need no DNS-related conventions.
 For interactive multi-device testing of a change, push a PR and use its preview
 link rather than localhost.
