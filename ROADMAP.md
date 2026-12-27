@@ -120,4 +120,8 @@ Not committed to; each has open questions.
 
   Should adding and removing be blocked from the start of a round until its results are shared
   (fixing a spelling would stay allowed)? That would settle both.
+
+  A related question it would not settle: if a tied name is removed after the results are shared, the
+  summary card still lists it as tied, above a re-vote ballot without it. Hide it, or mark it as
+  removed? `getByElectionSummary` in `packages/client/src/components/byElectionSummary.ts`.
 - **Adding many names at once** to a by-election's Eligible Members list.

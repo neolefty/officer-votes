@@ -75,10 +75,12 @@ const THIRD = shared(elects('E'), REVOTE_2);
 
 const AFTER_FIRST = {
   elected: names(['A']),
+  soFar: true,
   vacancies: { total: 3, open: 2, tied: names(['C', 'E', 'F']) },
 };
 const AFTER_SECOND = {
   elected: names(['A', 'C']),
+  soFar: true,
   vacancies: { total: 3, open: 1, tied: names(['E', 'F']) },
 };
 
@@ -87,6 +89,7 @@ describe('getByElectionSummary', () => {
     expect(summarize([FIRST, SECOND])).toEqual(AFTER_SECOND);
     expect(summarize([FIRST, SECOND, THIRD])).toEqual({
       elected: names(['A', 'C', 'E']),
+      soFar: false,
       vacancies: { total: 3, open: 0, tied: [] },
     });
   });
@@ -120,6 +123,7 @@ describe('getByElectionSummary', () => {
     expect(summarize([FIRST, SECOND, fresh])).toBeNull();
     expect(summarize([FIRST, SECOND, fresh, shared(elects('C'), revoteOf(['A', 'C'], 1))])).toEqual({
       elected: names(['B', 'F', 'C']),
+      soFar: false,
       vacancies: { total: 3, open: 0, tied: [] },
     });
   });
@@ -127,6 +131,7 @@ describe('getByElectionSummary', () => {
   it('counts vacancies left open by a round that elected fewer people without a tie', () => {
     expect(summarize([FIRST, shared(elects('C'), REVOTE_1)])).toEqual({
       elected: names(['A', 'C']),
+      soFar: true,
       vacancies: { total: 3, open: 1, tied: [] },
     });
   });
@@ -166,27 +171,43 @@ describe('getByElectionSummary', () => {
       // toEqual on the whole summary: nothing else about the hidden round is there.
       expect(summarize([FIRST, hidden(REVOTE_1), THIRD])).toEqual({
         elected: names(['A', 'E']),
+        soFar: false,
         vacancies: null,
       });
       expect(summarize([FIRST, hidden(REVOTE_1)])).toEqual({
         elected: names(['A']),
+        soFar: false,
         vacancies: null,
       });
-      expect(summarize([hidden(), SECOND])).toEqual({ elected: names(['C']), vacancies: null });
+      expect(summarize([hidden(), SECOND])).toEqual({ elected: names(['C']), soFar: false, vacancies: null });
     });
 
     it('says nothing from the names on the re-vote that follows it', () => {
       expect(summarize([hidden()], { currentRound: makeRoundOf(REVOTE_1) })).toEqual({
         elected: [],
+        soFar: true,
         vacancies: null,
       });
+    });
+
+    it('says "so far" while a re-vote is under way, though the count is unknown', () => {
+      for (const active of [
+        { currentRound: makeRoundOf(REVOTE_2) },
+        { pendingRound: makeRoundOf({ ...REVOTE_2, status: 'closed' }) },
+      ]) {
+        expect(summarize([FIRST, hidden(REVOTE_1)], active)).toEqual({
+          elected: names(['A']),
+          soFar: true,
+          vacancies: null,
+        });
+      }
     });
 
     it('gives tellers the same summary, without what only they are told', () => {
       const undisclosedRevote = { roundId: 'round-1', candidateIds: ['E', 'F'], vacancyCount: 1 };
       expect(
         summarize([FIRST, hidden(REVOTE_1)], { isTeller: true, undisclosedRevote })
-      ).toEqual({ elected: names(['A']), vacancies: null });
+      ).toEqual({ elected: names(['A']), soFar: false, vacancies: null });
     });
 
     it('does not matter once a fresh round has started over', () => {

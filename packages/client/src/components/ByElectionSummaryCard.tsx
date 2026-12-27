@@ -5,7 +5,7 @@ const listNames = (names: SummaryName[]) => names.map((n) => n.name).join(', ');
 
 /** Kept to a couple of lines, so the ballot below stays in reach on a phone. */
 export default function ByElectionSummaryCard({ summary }: { summary: ByElectionSummary }) {
-  const { elected, vacancies } = summary;
+  const { elected, soFar, vacancies } = summary;
   return (
     <section
       aria-label="By-election summary"
@@ -13,7 +13,7 @@ export default function ByElectionSummaryCard({ summary }: { summary: ByElection
     >
       {elected.length > 0 && (
         <p>
-          {vacancies && vacancies.open > 0 ? 'Elected so far' : 'Elected'}:{' '}
+          {soFar ? 'Elected so far' : 'Elected'}:{' '}
           <span className="font-semibold text-green-700">{listNames(elected)}</span>
         </p>
       )}

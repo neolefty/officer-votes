@@ -10,6 +10,8 @@ export interface SummaryName {
 export interface ByElectionSummary {
   /** Everyone elected in a shared round, in the order of the rounds. */
   elected: SummaryName[];
+  /** More may yet be elected: a re-vote is under way, or vacancies are known to be open. */
+  soFar: boolean;
   /** null when some round's results were not shared, so the count is unknown.
    *  `tied` lists those a re-vote is still needed among. */
   vacancies: { total: number; open: number; tied: SummaryName[] } | null;
@@ -82,5 +84,6 @@ export function getByElectionSummary(state: ElectionState): ByElectionSummary | 
         }
       : null;
 
-  return { elected: [...elected.values()], vacancies };
+  const soFar = Boolean(activeRound) || (vacancies !== null && vacancies.open > 0);
+  return { elected: [...elected.values()], soFar, vacancies };
 }
