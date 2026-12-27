@@ -25,15 +25,12 @@ Projects: **officer-votes**, **pomodorogue**, **generals-royale**.
 - **Port windows:** officer-votes 4000, pomodorogue 15000, generals-royale 16000
   (5000s and 6000s would collide with Postgres 5432, Redis 6379 and X11).
 
-## Status (2026-12-26)
+## Status (2026-12-27)
 
 The rollout is finished: all three projects are installed on calcite, and each has had previews
-checked from outside (401 without the key, 200 with it).
-
-generals-royale is private, and the installed reconciler clones without logging in, so its local
-clone was created by hand with `gh`'s login. #26 makes the reconciler do that itself, but isn't
-installed yet. Until `setup-root.sh` is re-run, deleting that project's state directory breaks its
-previews.
+checked from outside (401 without the key, 200 with it). generals-royale#34 was torn down when it
+merged. The installed reconciler matches `main`, including #26, so private repos such as
+generals-royale need no manual setup.
 
 ## Link and gate follow-ups
 
@@ -54,7 +51,7 @@ From the review of PR #17. None can affect a real election: production is not un
   only matters if outside contributors appear.
 - **Resource caps:** officer-votes 1g, pomodorogue 256m, generals-royale 512m;
   each container gets 1 CPU. Revisit if calcite gets tight.
-- **After the rollout:** move `scripts/preview/` to the home repo
+- **Next:** move `scripts/preview/` to the home repo
   (`neolefty/home`). That repo is private, so calcite needs access to a clone of
   it for installs. Move the unit tests and their CI step
   (`.github/workflows/test.yml`) too, and update the links in `AGENTS.md`.
