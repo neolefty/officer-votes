@@ -6,6 +6,7 @@ import type {
   Round,
   RoundResult,
 } from '@officer-election/shared';
+import { getByElectionSummary, type ByElectionSummary } from '../components/byElectionSummary';
 
 /** The header toggles and change-vote flag held in Election's component state. */
 export interface ViewToggles {
@@ -42,11 +43,16 @@ export interface ElectionView {
   /** The signed-in participant, if present in the participant list. */
   me: Participant | undefined;
   main: MainView;
+  /** Shown above `main`: the overall standing of a by-election with re-votes. */
+  byElectionSummary: ByElectionSummary | null;
   showClosingTimeBanner: boolean;
   showTellerControls: boolean;
   /** The full-screen invite QR page, which covers everything else. */
   showInviteQr: boolean;
 }
+
+// Not the tellers' review: it is about the round being shared.
+const SUMMARY_VIEWS: MainView['kind'][] = ['ballot', 'waiting', 'preparing_results', 'result'];
 
 /**
  * Decides what a person sees on the election page. Pure: everything it needs
@@ -62,6 +68,7 @@ export function selectView(state: ElectionState, toggles: ViewToggles): Election
   return {
     me,
     main,
+    byElectionSummary: SUMMARY_VIEWS.includes(main.kind) ? getByElectionSummary(state) : null,
     showClosingTimeBanner:
       state.currentRound !== null && !showLog && !showLobby && !amDisqualified,
     showTellerControls: state.isTeller && !showLog,

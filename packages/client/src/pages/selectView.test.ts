@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
+import type { ElectionState } from '@officer-election/shared';
 import { selectDisclosure, selectView, type ViewToggles } from './selectView';
 import {
+  makeByElectionState,
+  makeCandidate,
   makeCloseVotingResult,
   makeOfficerResult,
   makeParticipant,
@@ -185,6 +188,90 @@ describe('selectView', () => {
       expect(selectView(tellerState, { ...LATEST, showLobby: true }).main.kind).toBe(
         'participants'
       );
+    });
+  });
+
+  describe('by-election summary', () => {
+    const first = makeRound({
+      id: 'r1',
+      electionType: 'by_election',
+      status: 'revealed',
+      disclosureLevel: 'top',
+    });
+    const tally = (id: string) => ({ candidateId: id, candidateName: id, count: 1 });
+    const firstResult = {
+      electionType: 'by_election' as const,
+      round: first,
+      tallies: [],
+      totalVotes: 2,
+      vacancyCount: 1,
+      selection: {
+        outcome: 'tie' as const,
+        decisiveWinners: [],
+        tiedCandidates: [tally('ana'), tally('ben')],
+        seatsContested: 1,
+      },
+    };
+    const revote = makeRound({
+      id: 'r2',
+      electionType: 'by_election',
+      eligibleCandidateIds: ['ana', 'ben'],
+      vacancyCount: 1,
+    });
+    const closedRevote = { ...revote, status: 'closed' as const };
+    const sharedRevote = { ...revote, status: 'revealed' as const, disclosureLevel: 'top' as const };
+    const revoteResult = {
+      ...firstResult,
+      round: sharedRevote,
+      selection: { outcome: 'decisive' as const, winners: [tally('ana')] },
+    };
+    const make = (overrides: Partial<ElectionState>) =>
+      makeByElectionState([makeCandidate('ana'), makeCandidate('ben')], {
+        roundLog: [{ round: first, result: firstResult }],
+        ...overrides,
+      });
+    const show = (state: ElectionState, toggles = LATEST) => {
+      const view = selectView(state, toggles);
+      return [view.main.kind, view.byElectionSummary !== null];
+    };
+
+    it('appears on every voter screen of a re-vote, and with its result', () => {
+      const voted = make({ currentRound: revote, hasVoted: true });
+      expect(show(make({ currentRound: revote }))).toEqual(['ballot', true]);
+      expect(show(voted)).toEqual(['waiting', true]);
+      expect(show(voted, { ...LATEST, changing: true })).toEqual(['ballot', true]);
+      expect(show(make({ pendingRound: closedRevote }))).toEqual(['preparing_results', true]);
+      const done = make({
+        result: revoteResult,
+        roundLog: [
+          { round: sharedRevote, result: revoteResult },
+          { round: first, result: firstResult },
+        ],
+      });
+      expect(show(done)).toEqual(['result', true]);
+    });
+
+    it('stays off the log, participants, set-aside and teller review screens', () => {
+      const state = make({ currentRound: revote });
+      expect(show(state, { ...LATEST, showLog: true })).toEqual(['log', false]);
+      expect(show(state, { ...LATEST, showLobby: true })).toEqual(['participants', false]);
+      expect(show({ ...state, participants: setAsideMe })).toEqual(['set_aside', false]);
+      const review = make({
+        isTeller: true,
+        pendingRound: closedRevote,
+        pendingResult: {
+          electionType: 'by_election',
+          tallies: [],
+          totalVotes: 0,
+          selection: { outcome: 'no_votes' },
+          vacancyCount: 1,
+        },
+      });
+      expect(show(review)).toEqual(['teller_review', false]);
+    });
+
+    it('is absent when a single result already says everything', () => {
+      expect(show(make({ result: firstResult }))).toEqual(['result', false]);
     });
   });
 

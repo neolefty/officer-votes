@@ -12,6 +12,7 @@ import TellerControls from '../components/TellerControls';
 import TellerReview from '../components/TellerReview';
 import type { RevoteRequest } from '../components/outstandingRevote';
 import ElectionLog from '../components/ElectionLog';
+import ByElectionSummaryCard from '../components/ByElectionSummaryCard';
 import ClosingTimeBanner from '../components/ClosingTimeBanner';
 import { useClosingTime } from '../hooks/useClosingTime';
 import { selectView } from './selectView';
@@ -193,6 +194,7 @@ export default function Election() {
             onAction={() => refetch()}
           />
         )}
+        {view.byElectionSummary && <ByElectionSummaryCard summary={view.byElectionSummary} />}
         {main.kind === 'log' ? (
           <ElectionLog roundLog={state.roundLog} onClose={() => setShowLog(false)} />
         ) : main.kind === 'participants' || main.kind === 'lobby' ? (
