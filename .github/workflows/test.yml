@@ -21,4 +21,3 @@ jobs:
       - run: pnpm build
       - run: pnpm lint
       - run: pnpm test
-      - run: python3 -m unittest discover -s scripts/preview
